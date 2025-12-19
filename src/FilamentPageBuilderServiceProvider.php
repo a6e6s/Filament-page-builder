@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace A6e6s\FilamentPageBuilder;
+
+use Filament\Support\Assets\Css;
+use Filament\Support\Assets\Js;
+use Filament\Support\Facades\FilamentAsset;
+use Spatie\LaravelPackageTools\Package;
+use Spatie\LaravelPackageTools\PackageServiceProvider;
+
+class FilamentPageBuilderServiceProvider extends PackageServiceProvider
+{
+    public static string $name = 'filament-page-builder';
+
+    public function configurePackage(Package $package): void
+    {
+        $package
+            ->name(static::$name)
+            ->hasViews()
+            ->hasConfigFile();
+    }
+
+    public function packageBooted(): void
+    {
+        // Publish assets to public/vendor/filament-page-builder
+        if ($this->app->runningInConsole()) {
+            $this->publishes([
+                __DIR__ . '/../resources/dist' => public_path('vendor/filament-page-builder'),
+            ], 'filament-page-builder-assets');
+        }
+
+        // Register assets with Filament
+        FilamentAsset::register([
+            Css::make('filament-page-builder-styles', asset('vendor/filament-page-builder/filament-page-builder.css')),
+            Js::make('filament-page-builder-scripts', asset('vendor/filament-page-builder/filament-page-builder.js')),
+        ], 'a6e6s/filament-page-builder');
+    }
+}

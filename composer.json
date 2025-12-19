@@ -1,0 +1,42 @@
+{
+    "name": "a6e6s/filament-page-builder",
+    "description": "A Filament v4 form component for building pages with drag-and-drop section templates",
+    "keywords": [
+        "laravel",
+        "filament",
+        "page-builder",
+        "form-component"
+    ],
+    "homepage": "https://github.com/a6e6s/filament-page-builder",
+    "license": "MIT",
+    "type": "library",
+    "require": {
+        "php": "^8.2",
+        "filament/forms": "^3.0|^4.0",
+        "filament/support": "^3.0|^4.0",
+        "spatie/laravel-package-tools": "^1.16"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^9.0",
+        "phpunit/phpunit": "^10.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "A6e6s\\FilamentPageBuilder\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "A6e6s\\FilamentPageBuilder\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "A6e6s\\FilamentPageBuilder\\FilamentPageBuilderServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}
