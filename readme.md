@@ -1,80 +1,211 @@
-# Plugin Structure & Core Concepts
-## 1. Plugin Vision
- A Filament v4 plugin form component that enables users to:
+# Filament Page Builder
 
-- Build pages using a drag-and-drop canvas.
-- Choose from predefined section templates, grouped by category (Hero, Team, Pricing, etc.).
-- Create, save, and reuse custom sections.
-- Edit sections visually (text, images, styles) OR switch to raw HTML/Blade/code mode.
-- Output clean, Tailwind-based markup compatible with Laravel views.
-- Store pages as structured JSON (or Eloquent models) for rendering on the frontend.
- 
- Example Use Case:
+A Filament v4 form component that enables users to build pages using a drag-and-drop canvas with predefined section templates.
+
+## Features
+
+- **Section Library** - Prebuilt & user-saved sections grouped into categories (Hero, Features, Team, Pricing, etc.)
+- **Drag-and-Drop Canvas** - Visual builder UI using SortableJS
+- **Section Editor** - Visual form fields for content (text, image upload, color picker, etc.)
+- **Code Toggle** - Switch between visual editor ↔ raw editable HTML code
+- **Section Persistence** - Save custom sections as templates for reuse
+- **Database Templates** - Store custom templates in the database with user ownership
+- **Tailwind Integration** - All sections use Tailwind classes
+
+## Installation
+
+### 1. Install via Composer
+
+```bash
+composer require a6e6s/filament-page-builder
+```
+
+### 2. Register the Plugin
+
+Add the plugin to your Filament panel provider:
+
+```php
+use A6e6s\FilamentPageBuilder\FilamentPageBuilderPlugin;
+
+public function panel(Panel $panel): Panel
+{
+    return $panel
+        // ... other configuration
+        ->plugins([
+            FilamentPageBuilderPlugin::make(),
+        ]);
+}
+```
+
+### 3. Publish Assets
+
+```bash
+php artisan vendor:publish --tag=filament-page-builder-assets --force
+```
+
+### 4. Run Migrations (Optional - for custom templates)
+
+If you want to enable the "Save as Template" feature:
+
+```bash
+php artisan migrate
+```
+
+### 5. Seed Default Templates (Optional)
+
+```bash
+php artisan db:seed --class="A6e6s\FilamentPageBuilder\Database\Seeders\DefaultTemplatesSeeder"
+```
+
+## Usage
+
+### Basic Usage
 
 ```php
 use A6e6s\FilamentPageBuilder\Components\PageBuilder;
 
-// In a Filament Resource
 public static function form(Form $form): Form
 {
     return $form
         ->schema([
             PageBuilder::make('content')
                 ->label('Page Content')
-                ->groups(['hero', 'team', 'pricing']) // optional filter
-                ->allowCustomSections()
-                ->withCodeEditor()
-                ->previewMode(false),
+                ->columnSpanFull(),
         ]);
 }
 ```
-# Note : This means the plugin must be implemented as a Filament form component , not just a standalone Livewire page or custom admin panel route.
+
+### With Options
+
+```php
+PageBuilder::make('content')
+    ->label('Page Content')
+    ->groups(['hero', 'features', 'cta'])  // Filter available template groups
+    ->allowCustomSections()                  // Enable "Save as Template" button
+    ->withCodeEditor()                       // Enable HTML code editing
+    ->previewMode(true)                      // Enable preview mode toggle
+    ->columnSpanFull()
+```
+
+### Enable "Save as Template" Feature
+
+To allow users to save sections as custom templates, add the `HasPageBuilderActions` trait to your Filament page:
+
+```php
+use A6e6s\FilamentPageBuilder\Concerns\HasPageBuilderActions;
+
+class CreatePage extends CreateRecord
+{
+    use HasPageBuilderActions;
+    
+    // ... rest of your page
+}
+```
+
+## Available Template Groups
+
+| Group | Description |
+|-------|-------------|
+| `hero` | Hero sections with headlines and CTAs |
+| `features` | Feature grids and alternating layouts |
+| `team` | Team member displays |
+| `pricing` | Pricing tables and cards |
+| `testimonials` | Customer testimonials |
+| `cta` | Call-to-action sections |
+| `content` | Text blocks and image+text layouts |
+| `footer` | Footer sections |
+| `custom` | User-created custom sections |
+
+## Database Schema
+
+The package includes a migration for storing custom templates:
+
+```php
+Schema::create('page_builder_templates', function (Blueprint $table) {
+    $table->id();
+    $table->foreignId('user_id')->nullable()->constrained()->cascadeOnDelete();
+    $table->string('name');
+    $table->string('slug')->unique();
+    $table->text('description')->nullable();
+    $table->string('group')->default('custom');
+    $table->string('icon')->nullable();
+    $table->json('fields')->nullable();
+    $table->json('default_data')->nullable();
+    $table->boolean('is_global')->default(false);
+    $table->boolean('is_active')->default(true);
+    $table->integer('sort_order')->default(0);
+    $table->timestamps();
+});
+```
+
+## JSON Data Structure
+
+The PageBuilder stores data in the following JSON format:
+
+```json
+{
+    "sections": [
+        {
+            "id": "uuid",
+            "template_id": "hero-centered",
+            "template_group": "hero",
+            "order": 0,
+            "data": {
+                "heading": "Welcome to Our Site",
+                "subheading": "Building the future together",
+                "cta_text": "Get Started",
+                "cta_url": "#"
+            },
+            "html_override": null,
+            "visibility": {
+                "desktop": true,
+                "tablet": true,
+                "mobile": true
+            },
+            "custom_classes": "",
+            "created_at": "2024-01-01T00:00:00.000Z",
+            "updated_at": "2024-01-01T00:00:00.000Z"
+        }
+    ],
+    "meta": {
+        "version": "1.0",
+        "updated_at": "2024-01-01T00:00:00.000Z"
+    }
+}
+```
+
+## Configuration
+
+Publish the config file:
+
+```bash
+php artisan vendor:publish --tag=filament-page-builder-config
+```
+
+## 🔐 Security & Best Practices
+- **Admin-only input?** → You can safely use `HtmlString`.
+- **Public submissions?** → Sanitize output:
+
+    ```php
+    use Illuminate\Support\HtmlString;
+    use Mews\Purifier\Facades\Purifier;
+
+    $clean = Purifier::clean($html);
+    return new HtmlString($clean);
+    ```
+
+- **Avoid renderString() for complex logic ** → Prefer named Blade views (sections.hero) for better maintainability.
+- **Cache rendered HTML (optional) **:
+
+    ```php
+    public function get($model, string $key, mixed $value, array $attributes): string
+    {
+        return cache()->remember("page:{$model->id}:rendered", 3600, fn () => $this->render(...));
+    }
+    ```
 
 
+## License
 
-
-## 2. Key Features
-| Feature | Description |
-| :--- | :--- |
-| **Section Library** | Prebuilt & user-saved sections grouped into categories |
-| **Drag-and-Drop Canvas** | Visual builder UI (using something like SortableJS, Vue.draggable, or Alpine + Interact.js) |
-| **Section Editor** | Visual form fields for content (text, image upload, color picker, etc.) |
-| **Code Toggle** | Switch between visual editor ↔ raw editable code (Blade/HTML) |
-| **Section Persistence** | Save custom sections as templates for reuse |
-| **Page Export** | Render final page as Blade view or JSON + dynamic renderer |
-| **Responsive Preview** | Optional: mobile/desktop toggle in builder |
-| **Tailwind Integration** | All sections use Tailwind classes; no custom CSS required |
-
-
-
-
-
-## 3. Implementation Roadmap
-| Phase | Goal | Key Requirements |
-| :--- | :--- | :--- |
-| **A** | **Component Skeleton** | Extend `Component`, fluent methods (`groups`, `allowCustomSections`), JSON state storage. |
-| **B** | **JSON Data Schema** | Define structure for template IDs, instance data, and HTML overrides with PHP validation. |
-| **C** | **Drag-and-Drop UI** | Alpine + SortableJS sidebar and drop zone; interactivity without separate Livewire components. |
-| **D** | **Section Editor** | Dynamic modals for field editing; sync Alpine state to Filament's form data via hidden input. |
-| **E** | **Code Mode Toggle** | Visual ↔ Code toggle; support for raw HTML overrides and optional code editor integration. |
-| **F** | **Template Management** | Seedable default templates and user-defined custom sections stored in the database. |
-| **G** | **Frontend Rendering** | Blade component `<x-filament-page-builder />` to render JSON blocks using Tailwind markup. |
-| **H** | **Resource Integration** | Example `PageResource` implementation demonstrating form usage and frontend preview. |
-
-
-
-
-
- Summary
-You’re building a Filament-native form field, not a separate page builder interface. This is more powerful because:
-
-It works inside any Filament resource (pages, posts, products, etc.)
-Leverages Filament’s form lifecycle, validation, and data binding
-Feels native to Filament developers
-This is absolutely doable in Filament v4 — and a very valuable plugin!
-
-
-
-
-
+MIT License
 

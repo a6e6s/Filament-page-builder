@@ -18,6 +18,15 @@ document.addEventListener('alpine:init', () => {
         editorTab: 'content',
         codeMode: 'preview',
 
+        // Save as Template Modal State
+        saveTemplateModal: {
+            open: false,
+            section: null,
+            name: '',
+            description: '',
+            group: 'custom',
+        },
+
         get sections() {
             if (!this.state || !this.state.sections) return [];
             return [...this.state.sections].sort((a, b) => a.order - b.order);
@@ -48,7 +57,7 @@ document.addEventListener('alpine:init', () => {
         initSortable() {
             const container = this.$refs.sectionsContainer;
             if (!container) return;
-            
+
             if (typeof Sortable === 'undefined') {
                 const script = document.createElement('script');
                 script.src = 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js';
@@ -56,7 +65,7 @@ document.addEventListener('alpine:init', () => {
                 document.head.appendChild(script);
                 return;
             }
-            
+
             this.sortableInstance = new Sortable(container, {
                 animation: 150,
                 handle: '.drag-handle',
@@ -211,18 +220,18 @@ document.addEventListener('alpine:init', () => {
         // Code Tab Methods
         generatePreviewHtml() {
             if (!this.editingSection || !this.editorTemplate) return '';
-            
+
             // If there's an HTML override, show that
             if (this.editingSection.html_override) {
                 return this.editingSection.html_override;
             }
-            
+
             // Generate basic HTML from template and data
             const data = this.editingSection.data;
             const customClasses = this.editingSection.custom_classes || '';
-            
+
             let html = '<section class="page-builder-section ' + customClasses + '">\n    <div class="container mx-auto px-4 py-16">\n';
-            
+
             // Add content based on data fields
             if (data.heading) {
                 html += '        <h2 class="text-3xl font-bold text-center">' + this.escapeHtml(data.heading) + '</h2>\n';
@@ -239,9 +248,9 @@ document.addEventListener('alpine:init', () => {
             if (data.cta_text && data.cta_url) {
                 html += '        <div class="text-center mt-8">\n            <a href="' + this.escapeHtml(data.cta_url) + '" class="inline-block px-6 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700">' + this.escapeHtml(data.cta_text) + '</a>\n        </div>\n';
             }
-            
+
             html += '    </div>\n</section>';
-            
+
             return html;
         },
 
@@ -268,6 +277,57 @@ document.addEventListener('alpine:init', () => {
         clearHtmlOverride() {
             if (confirm('Remove the HTML override and use the default template?')) {
                 this.editingSection.html_override = null;
+            }
+        },
+
+        // Save as Template Methods
+        openSaveAsTemplateModal(section) {
+            this.saveTemplateModal.open = true;
+            this.saveTemplateModal.section = JSON.parse(JSON.stringify(section));
+            this.saveTemplateModal.name = '';
+            this.saveTemplateModal.description = '';
+            this.saveTemplateModal.group = 'custom';
+        },
+
+        closeSaveAsTemplateModal() {
+            this.saveTemplateModal.open = false;
+            this.saveTemplateModal.section = null;
+            this.saveTemplateModal.name = '';
+            this.saveTemplateModal.description = '';
+            this.saveTemplateModal.group = 'custom';
+        },
+
+        async saveAsTemplate() {
+            if (!this.saveTemplateModal.name.trim() || !this.saveTemplateModal.section) {
+                return;
+            }
+
+            try {
+                // Call Livewire action to save the template
+                const result = await this.$wire.saveAsTemplate(
+                    this.saveTemplateModal.section,
+                    this.saveTemplateModal.name.trim(),
+                    this.saveTemplateModal.group,
+                    this.saveTemplateModal.description.trim()
+                );
+
+                if (result && result.success) {
+                    // Add the new template to the local templates list
+                    const group = this.saveTemplateModal.group;
+                    if (!this.templates[group]) {
+                        this.templates[group] = [];
+                    }
+                    this.templates[group].push(result.template);
+
+                    // Show success message
+                    alert('Template saved successfully!');
+                    this.closeSaveAsTemplateModal();
+                } else {
+                    alert(result?.message || 'Failed to save template. Please try again.');
+                }
+            } catch (error) {
+                console.error('Error saving template:', error);
+                alert('An error occurred while saving the template.');
             }
         },
     }));

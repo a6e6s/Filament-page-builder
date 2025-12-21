@@ -116,14 +116,17 @@ class PageBuilder extends Field
 
     /**
      * Get available section templates based on configured groups.
+     * Includes both hardcoded and database templates.
      *
      * @return array<string, array<int, array<string, mixed>>>
      */
     public function getTemplates(): array
     {
         $groups = $this->getGroups();
+        $userId = auth()->id();
 
-        return SectionTemplateRegistry::getTemplatesForGroups($groups);
+        // Use templates with database integration
+        return SectionTemplateRegistry::getTemplatesWithDatabase($userId, $groups);
     }
 
     /**

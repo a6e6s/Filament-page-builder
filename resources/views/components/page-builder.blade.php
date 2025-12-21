@@ -168,6 +168,13 @@
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 1.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H9.75" />
                                             </svg>
                                         </button>
+                                        <template x-if="allowCustomSections">
+                                            <button type="button" x-on:click="openSaveAsTemplateModal(section)" class="fi-page-builder-section-action" title="Save as Template">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width: 1rem; height: 1rem;">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />
+                                                </svg>
+                                            </button>
+                                        </template>
                                         <button type="button" x-on:click="openEditor(section)" class="fi-page-builder-section-action edit" title="Edit">
                                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width: 1rem; height: 1rem;">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" />
@@ -418,6 +425,62 @@
                         </button>
                         <button type="button" x-on:click="saveSection()" class="fi-page-builder-btn fi-page-builder-btn-primary">
                             Save Changes
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        {{-- Save as Template Modal --}}
+        <template x-if="saveTemplateModal.open">
+            <div class="fi-page-builder-modal-backdrop" x-on:click.self="closeSaveAsTemplateModal()" x-transition>
+                <div class="fi-page-builder-modal" style="max-width: 28rem;" x-on:click.stop>
+                    {{-- Modal Header --}}
+                    <div class="fi-page-builder-modal-header">
+                        <div class="fi-page-builder-modal-header-info">
+                            <h3 class="fi-page-builder-modal-title">Save as Template</h3>
+                            <p class="fi-page-builder-modal-subtitle">Save this section as a reusable template</p>
+                        </div>
+                        <button type="button" x-on:click="closeSaveAsTemplateModal()" class="fi-page-builder-icon-btn">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width: 1.25rem; height: 1.25rem;">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    {{-- Modal Body --}}
+                    <div class="fi-page-builder-modal-body">
+                        <div class="fi-page-builder-editor-fields">
+                            <div class="fi-page-builder-field">
+                                <label class="fi-page-builder-field-label">Template Name *</label>
+                                <input type="text" class="fi-page-builder-input" x-model="saveTemplateModal.name" placeholder="My Custom Template" />
+                            </div>
+
+                            <div class="fi-page-builder-field">
+                                <label class="fi-page-builder-field-label">Description</label>
+                                <textarea class="fi-page-builder-textarea" x-model="saveTemplateModal.description" rows="2" placeholder="Optional description..."></textarea>
+                            </div>
+
+                            <div class="fi-page-builder-field">
+                                <label class="fi-page-builder-field-label">Group</label>
+                                <select class="fi-page-builder-input" x-model="saveTemplateModal.group">
+                                    <option value="custom">Custom Sections</option>
+                                    <option value="my-templates">My Templates</option>
+                                    <template x-for="(label, key) in groupLabels" :key="key">
+                                        <option x-bind:value="key" x-text="label" x-show="key !== 'custom' && key !== 'my-templates'"></option>
+                                    </template>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Modal Footer --}}
+                    <div class="fi-page-builder-modal-footer">
+                        <button type="button" x-on:click="closeSaveAsTemplateModal()" class="fi-page-builder-btn fi-page-builder-btn-secondary">
+                            Cancel
+                        </button>
+                        <button type="button" x-on:click="saveAsTemplate()" class="fi-page-builder-btn fi-page-builder-btn-primary" x-bind:disabled="!saveTemplateModal.name.trim()">
+                            Save Template
                         </button>
                     </div>
                 </div>

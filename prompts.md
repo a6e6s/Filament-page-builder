@@ -33,7 +33,7 @@ When “Edit” is clicked on a section:
 Open a modal (using Filament’s modal system or custom Alpine modal)
 Dynamically generate form fields based on the section template’s editable fields (e.g., text, textarea, file, color)
 On save, update the section’s data in the Alpine store
-Sync final JSON to a hidden <textarea> tied to Filament’s form state
+Sync final JSON to a hidden ```<textarea>``` tied to Filament’s form state
 
 ## 🔹 Prompt E: Add Code Mode Toggle
 In the section editor modal, add a “Code” tab that shows:
@@ -51,14 +51,38 @@ Let users save any section as a new template (via “Save as Template” button)
 Store custom templates in DB with user_id and group
 Make them appear in the sidebar under “Custom” or user-defined groups
 
-## 🔹 Prompt G: Frontend Rendering System
-Create a Blade component <x-filament-page-builder :blocks="$blocks" /> that:
+## 🔹 Prompt G: Frontend Rendering via Model Cast
+Create a custom Eloquent cast named RenderedPageBuilderBlocks (or similar) that:
+- Accepts a JSON column (e.g., content) containing an array of section blocks in the format:
 
-Loops through the saved JSON
-For each block, renders its template using stored data
-Supports both prebuilt and custom templates
-Escapes safely or renders HTML where appropriate
-Uses only Tailwind classes — no external CSS
+```json
+[
+  {
+    "template": "hero-01",
+    "data": {
+      "heading": "Welcome",
+      "subheading": "Build pages visually",
+      "bg_color": "bg-blue-500"
+    }
+  }
+]
+```
+- Automatically renders the full HTML output by:
+    - Fetching the corresponding SectionTemplate model (by template slug)
+    - Rendering its Blade view (e.g., page-builder::sections.hero-01) or safely evaluating a stored Blade-compatible string
+    - Passing the data as variables to the view
+- Returns an HtmlString so the output is not escaped when used in Blade (e.g., {{ $page->rendered_content }} works correctly)
+- Is stateless and cache-friendly (optionally support caching via config)
+- Lives inside the plugin package (e.g., A6e6s\FilamentPageBuilder\Casts\RenderedPageBuilderBlocks)
+
+Additionally:
+
+* Provide clear documentation for users to apply the cast in their model:
+* Ensure the renderer uses real Blade views (not renderString()) for security and maintainability:
+* Default templates publishable to resources/views/vendor/page-builder/sections/
+* Each section group maps to a view (e.g., hero-01.blade.php)
+* Include graceful fallback for missing templates (e.g., HTML comment)
+
 
 ## 🔹 Prompt H: Filament Resource Integration Example
 Provide a sample Filament Resource (e.g., PageResource) that uses PageBuilder::make('content') in its form, and shows how to display a preview or rendered output in the view() or table().

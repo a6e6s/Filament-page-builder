@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace A6e6s\FilamentPageBuilder\SectionTemplates;
 
+use A6e6s\FilamentPageBuilder\Models\SectionTemplate;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Registry for managing section templates.
@@ -12,7 +14,7 @@ use Illuminate\Support\Collection;
 class SectionTemplateRegistry
 {
     /**
-     * Get all available section templates grouped by category.
+     * Get all available section templates grouped by category (hardcoded only).
      *
      * @return array<string, array<int, array<string, mixed>>>
      */
@@ -219,6 +221,69 @@ class SectionTemplateRegistry
     }
 
     /**
+     * Alias for getTemplates (for seeder compatibility).
+     *
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    public static function getAllTemplates(): array
+    {
+        return static::getTemplates();
+    }
+
+    /**
+     * Get all templates including database templates for a specific user.
+     *
+     * @param  int|null  $userId  User ID for filtering user-specific templates
+     * @param  array<string>  $groups  Groups to filter
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    public static function getTemplatesWithDatabase(?int $userId = null, array $groups = []): array
+    {
+        // Start with hardcoded templates
+        $templates = empty($groups) 
+            ? static::getTemplates() 
+            : static::getTemplatesForGroups($groups);
+
+        // Check if database table exists
+        if (!static::databaseTableExists()) {
+            return $templates;
+        }
+
+        // Load templates from database
+        $query = SectionTemplate::active();
+        
+        if ($userId) {
+            $query->forUser($userId);
+        } else {
+            $query->global();
+        }
+
+        if (!empty($groups)) {
+            $query->inGroups($groups);
+        }
+
+        $dbTemplates = $query->orderBy('sort_order')->orderBy('name')->get();
+
+        // Merge database templates into the array
+        foreach ($dbTemplates as $dbTemplate) {
+            $group = $dbTemplate->group;
+            
+            if (!isset($templates[$group])) {
+                $templates[$group] = [];
+            }
+
+            // Don't add if a template with the same ID already exists
+            $exists = collect($templates[$group])->contains('id', $dbTemplate->slug);
+            
+            if (!$exists) {
+                $templates[$group][] = $dbTemplate->toTemplateArray();
+            }
+        }
+
+        return $templates;
+    }
+
+    /**
      * Get templates for specific groups only.
      *
      * @param  array<string>  $groups
@@ -243,18 +308,36 @@ class SectionTemplateRegistry
     }
 
     /**
-     * Get a single template by ID.
+     * Get a single template by ID (checks both hardcoded and database).
      *
      * @return array<string, mixed>|null
      */
-    public static function getTemplate(string $id): ?array
+    public static function getTemplate(string $id, ?int $userId = null): ?array
     {
+        // First check hardcoded templates
         foreach (static::getTemplates() as $group => $templates) {
             foreach ($templates as $template) {
                 if ($template['id'] === $id) {
                     $template['group'] = $group;
                     return $template;
                 }
+            }
+        }
+
+        // Check database templates
+        if (static::databaseTableExists()) {
+            $query = SectionTemplate::active()->where('slug', $id);
+            
+            if ($userId) {
+                $query->forUser($userId);
+            }
+
+            $dbTemplate = $query->first();
+            
+            if ($dbTemplate) {
+                $template = $dbTemplate->toTemplateArray();
+                $template['group'] = $dbTemplate->group;
+                return $template;
             }
         }
 
@@ -266,9 +349,9 @@ class SectionTemplateRegistry
      *
      * @return array<string, mixed>
      */
-    public static function getDefaultData(string $templateId): array
+    public static function getDefaultData(string $templateId, ?int $userId = null): array
     {
-        $template = static::getTemplate($templateId);
+        $template = static::getTemplate($templateId, $userId);
 
         if (!$template) {
             return [];
@@ -281,12 +364,73 @@ class SectionTemplateRegistry
                 $data[$field['name']] = $field['default'];
             } elseif ($field['type'] === 'repeater') {
                 $data[$field['name']] = [];
+            } elseif ($field['type'] === 'toggle') {
+                $data[$field['name']] = false;
             } else {
                 $data[$field['name']] = '';
             }
         }
 
         return $data;
+    }
+
+    /**
+     * Save a section as a new custom template.
+     *
+     * @param  array<string, mixed>  $sectionData  The section data
+     * @param  string  $name  Template name
+     * @param  string  $group  Template group
+     * @param  int|null  $userId  User ID (null for global templates)
+     * @param  string|null  $description  Optional description
+     * @return SectionTemplate|null
+     */
+    public static function saveAsTemplate(
+        array $sectionData,
+        string $name,
+        string $group = 'custom',
+        ?int $userId = null,
+        ?string $description = null
+    ): ?SectionTemplate {
+        if (!static::databaseTableExists()) {
+            return null;
+        }
+
+        // Get the original template to copy field definitions
+        $originalTemplate = static::getTemplate($sectionData['template_id'] ?? '', $userId);
+        
+        return SectionTemplate::create([
+            'user_id' => $userId,
+            'name' => $name,
+            'description' => $description,
+            'group' => $group,
+            'icon' => $originalTemplate['icon'] ?? null,
+            'fields' => $originalTemplate['fields'] ?? [],
+            'default_data' => $sectionData['data'] ?? [],
+            'is_global' => $userId === null,
+            'is_active' => true,
+        ]);
+    }
+
+    /**
+     * Delete a custom template.
+     *
+     * @param  string  $slug  Template slug
+     * @param  int|null  $userId  User ID for ownership check
+     * @return bool
+     */
+    public static function deleteTemplate(string $slug, ?int $userId = null): bool
+    {
+        if (!static::databaseTableExists()) {
+            return false;
+        }
+
+        $query = SectionTemplate::where('slug', $slug);
+        
+        if ($userId) {
+            $query->where('user_id', $userId);
+        }
+
+        return $query->delete() > 0;
     }
 
     /**
@@ -306,6 +450,19 @@ class SectionTemplateRegistry
             'content' => 'Content',
             'footer' => 'Footer',
             'custom' => 'Custom Sections',
+            'my-templates' => 'My Templates',
         ];
+    }
+
+    /**
+     * Check if the database table exists.
+     */
+    protected static function databaseTableExists(): bool
+    {
+        try {
+            return Schema::hasTable('page_builder_templates');
+        } catch (\Exception $e) {
+            return false;
+        }
     }
 }

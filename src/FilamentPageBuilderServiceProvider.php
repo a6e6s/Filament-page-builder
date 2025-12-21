@@ -19,7 +19,10 @@ class FilamentPageBuilderServiceProvider extends PackageServiceProvider
         $package
             ->name(static::$name)
             ->hasViews()
-            ->hasConfigFile();
+            ->hasConfigFile()
+            ->hasMigrations([
+                'create_page_builder_templates_table',
+            ]);
     }
 
     public function packageBooted(): void
@@ -28,7 +31,12 @@ class FilamentPageBuilderServiceProvider extends PackageServiceProvider
         if ($this->app->runningInConsole()) {
             $this->publishes([
                 __DIR__ . '/../resources/dist' => public_path('vendor/filament-page-builder'),
-            ], 'filament-page-builder-assets');
+            ], "{$this->package->shortName()}-assets");
+
+            // Publish seeders
+            $this->publishes([
+                __DIR__ . '/../database/seeders/DefaultTemplatesSeeder.php' => database_path('seeders/DefaultTemplatesSeeder.php'),
+            ], "{$this->package->shortName()}-seeders");
         }
 
         // Register assets with Filament
