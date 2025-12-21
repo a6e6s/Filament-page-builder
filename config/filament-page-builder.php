@@ -19,6 +19,7 @@ return [
         'pricing',
         'testimonials',
         'cta',
+        'content',
         'footer',
     ],
 
@@ -30,7 +31,7 @@ return [
     | The database table name for storing user-created custom sections.
     |
     */
-    'custom_sections_table' => 'page_builder_sections',
+    'custom_sections_table' => 'page_builder_templates',
 
     /*
     |--------------------------------------------------------------------------
@@ -42,4 +43,30 @@ return [
     |
     */
     'enable_code_editor' => false,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Render Cache
+    |--------------------------------------------------------------------------
+    |
+    | Configure caching for rendered PageBuilder content. When enabled, the
+    | rendered HTML output will be cached to improve performance.
+    |
+    */
+    'render_cache' => [
+        'enabled' => false,
+        'ttl' => 3600, // Cache time-to-live in seconds (1 hour)
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Fallback Template
+    |--------------------------------------------------------------------------
+    |
+    | When a section template view is not found, the renderer will use
+    | a fallback. Set to 'default' to use built-in HTML generator, or
+    | specify a view name to use a custom fallback view.
+    |
+    */
+    'fallback_template' => 'default',
 ];

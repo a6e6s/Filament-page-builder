@@ -10,6 +10,7 @@ A Filament v4 form component that enables users to build pages using a drag-and-
 - **Code Toggle** - Switch between visual editor ↔ raw editable HTML code
 - **Section Persistence** - Save custom sections as templates for reuse
 - **Database Templates** - Store custom templates in the database with user ownership
+- **Frontend Rendering** - Eloquent cast for automatic HTML rendering
 - **Tailwind Integration** - All sections use Tailwind classes
 
 ## Installation
@@ -48,6 +49,7 @@ php artisan vendor:publish --tag=filament-page-builder-assets --force
 If you want to enable the "Save as Template" feature:
 
 ```bash
+php artisan vendor:publish --tag=filament-page-builder-migrations
 php artisan migrate
 ```
 
@@ -116,6 +118,92 @@ class CreatePage extends CreateRecord
 | `footer` | Footer sections |
 | `custom` | User-created custom sections |
 
+## Frontend Rendering
+
+### Using the Eloquent Cast
+
+The easiest way to render PageBuilder content is using the `RenderedPageBuilderBlocks` cast:
+
+```php
+use A6e6s\FilamentPageBuilder\Casts\RenderedPageBuilderBlocks;
+
+class Page extends Model
+{
+    protected $casts = [
+        'content' => RenderedPageBuilderBlocks::class,
+    ];
+}
+```
+
+Then in your Blade view:
+
+```blade
+{{-- The cast returns an HtmlString, so it's not escaped --}}
+<main>
+    {{ $page->content }}
+</main>
+```
+
+### Manual Rendering
+
+You can also render blocks manually using the renderer service:
+
+```php
+use A6e6s\FilamentPageBuilder\Rendering\PageBuilderRenderer;
+
+$renderer = app(PageBuilderRenderer::class);
+$html = $renderer->render($jsonData);
+
+// $html is an HtmlString
+```
+
+### Customizing Section Templates
+
+Publish the section views to customize them:
+
+```bash
+php artisan vendor:publish --tag=filament-page-builder-views
+```
+
+This copies the section templates to `resources/views/vendor/filament-page-builder/sections/`.
+
+Available section templates:
+- `hero-centered.blade.php`
+- `hero-split.blade.php`
+- `features-grid.blade.php`
+- `team-grid.blade.php`
+- `pricing-cards.blade.php`
+- `testimonials-carousel.blade.php`
+- `cta-simple.blade.php`
+- `content-text.blade.php`
+- `content-image-text.blade.php`
+- `footer-simple.blade.php`
+
+Each template receives the following variables:
+- `$data` - The section's data array
+- `$section` - The full section object
+- `$visibility` - Visibility settings (desktop, tablet, mobile)
+- `$customClasses` - Custom CSS classes
+
+### Caching
+
+Enable render caching in your config:
+
+```php
+// config/filament-page-builder.php
+'render_cache' => [
+    'enabled' => true,
+    'ttl' => 3600, // 1 hour
+],
+```
+
+Clear the cache when content is updated:
+
+```php
+// In your model or observer
+cache()->forget("page-builder:pages:{$page->id}:content");
+```
+
 ## Database Schema
 
 The package includes a migration for storing custom templates:
@@ -183,6 +271,7 @@ php artisan vendor:publish --tag=filament-page-builder-config
 ```
 
 ## 🔐 Security & Best Practices
+
 - **Admin-only input?** → You can safely use `HtmlString`.
 - **Public submissions?** → Sanitize output:
 
@@ -194,18 +283,60 @@ php artisan vendor:publish --tag=filament-page-builder-config
     return new HtmlString($clean);
     ```
 
-- **Avoid renderString() for complex logic ** → Prefer named Blade views (sections.hero) for better maintainability.
-- **Cache rendered HTML (optional) **:
+- **Custom Blade views** → The renderer uses real Blade views (not `renderString()`) for security and maintainability.
+- **Fallback rendering** → Missing templates show an HTML comment in debug mode or render using the default HTML generator.
 
-    ```php
-    public function get($model, string $key, mixed $value, array $attributes): string
-    {
-        return cache()->remember("page:{$model->id}:rendered", 3600, fn () => $this->render(...));
-    }
-    ```
+## Complete Example
 
+### Model
+
+```php
+use A6e6s\FilamentPageBuilder\Casts\RenderedPageBuilderBlocks;
+
+class Page extends Model
+{
+    protected $fillable = ['title', 'slug', 'content'];
+
+    protected $casts = [
+        'content' => RenderedPageBuilderBlocks::class,
+    ];
+}
+```
+
+### Filament Resource Form
+
+```php
+use A6e6s\FilamentPageBuilder\Components\PageBuilder;
+
+public static function form(Form $form): Form
+{
+    return $form
+        ->schema([
+            Forms\Components\TextInput::make('title')->required(),
+            Forms\Components\TextInput::make('slug')->required(),
+            PageBuilder::make('content')
+                ->allowCustomSections()
+                ->withCodeEditor()
+                ->columnSpanFull(),
+        ]);
+}
+```
+
+### Frontend View
+
+```blade
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{{ $page->title }}</title>
+    @vite(['resources/css/app.css'])
+</head>
+<body>
+    {{ $page->content }}
+</body>
+</html>
+```
 
 ## License
 
 MIT License
-

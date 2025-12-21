@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace A6e6s\FilamentPageBuilder;
 
+use A6e6s\FilamentPageBuilder\Rendering\PageBuilderRenderer;
 use Filament\Support\Assets\Css;
 use Filament\Support\Assets\Js;
 use Filament\Support\Facades\FilamentAsset;
@@ -25,6 +26,16 @@ class FilamentPageBuilderServiceProvider extends PackageServiceProvider
             ]);
     }
 
+    public function packageRegistered(): void
+    {
+        parent::packageRegistered();
+
+        // Register the renderer as a singleton
+        $this->app->singleton(PageBuilderRenderer::class, function ($app) {
+            return new PageBuilderRenderer();
+        });
+    }
+
     public function packageBooted(): void
     {
         // Publish assets to public/vendor/filament-page-builder
@@ -35,8 +46,13 @@ class FilamentPageBuilderServiceProvider extends PackageServiceProvider
 
             // Publish seeders
             $this->publishes([
-                __DIR__ . '/../database/seeders/DefaultTemplatesSeeder.php' => database_path('seeders/DefaultTemplatesSeeder.php'),
+                __DIR__ . '/../src/Database/Seeders/DefaultTemplatesSeeder.php' => database_path('seeders/DefaultTemplatesSeeder.php'),
             ], "{$this->package->shortName()}-seeders");
+
+            // Publish section views for customization
+            $this->publishes([
+                __DIR__ . '/../resources/views/sections' => resource_path('views/vendor/filament-page-builder/sections'),
+            ], "{$this->package->shortName()}-views");
         }
 
         // Register assets with Filament

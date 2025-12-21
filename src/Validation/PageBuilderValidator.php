@@ -32,7 +32,7 @@ class PageBuilderValidator
     public static function sectionRules(): array
     {
         return [
-            'id' => ['required', 'string', 'uuid'],
+            'id' => ['required', 'string', 'max:255'],
             'template_id' => ['required', 'string', 'max:255'],
             'template_group' => ['nullable', 'string', 'max:100'],
             'order' => ['required', 'integer', 'min:0'],

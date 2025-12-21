@@ -193,9 +193,9 @@ class PageBuilder extends Field
             return $state;
         });
 
-        // Add validation rules
-        $this->rules([
-            function (string $attribute, mixed $value, \Closure $fail) {
+        // Add validation rules using a custom validator
+        $this->rule(static function (): \Closure {
+            return static function (string $attribute, mixed $value, \Closure $fail): void {
                 try {
                     $data = is_string($value) ? json_decode($value, true) : $value;
                     
@@ -214,7 +214,7 @@ class PageBuilder extends Field
                 } catch (\Exception $e) {
                     $fail('Invalid page builder data: ' . $e->getMessage());
                 }
-            },
-        ]);
+            };
+        });
     }
 }
