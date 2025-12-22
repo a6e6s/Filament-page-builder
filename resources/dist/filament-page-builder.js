@@ -17,6 +17,8 @@ document.addEventListener('alpine:init', () => {
         editorTemplate: null,
         editorTab: 'content',
         codeMode: 'preview',
+        codemirrorLoaded: false,
+        codemirrorEditor: null,
 
         // Save as Template Modal State
         saveTemplateModal: {
@@ -51,6 +53,20 @@ document.addEventListener('alpine:init', () => {
                 this.state = { sections: this.state, meta: { version: '1.0', updated_at: new Date().toISOString() } };
             }
             if (!this.state.sections) this.state.sections = [];
+
+            // Sanitize existing sections to prevent empty object issues
+            this.state.sections = this.state.sections.map(section => {
+                // Ensure data is never an empty object
+                if (!section.data || Object.keys(section.data).length === 0) {
+                    section.data = { _initialized: true };
+                }
+                // Ensure visibility exists
+                if (!section.visibility) {
+                    section.visibility = { desktop: true, tablet: true, mobile: true };
+                }
+                return section;
+            });
+
             this.$nextTick(() => this.initSortable());
         },
 
@@ -188,6 +204,12 @@ document.addEventListener('alpine:init', () => {
         },
 
         closeEditor() {
+            // Clean up CodeMirror
+            if (this.codemirrorEditor) {
+                this.codemirrorEditor.toTextArea();
+                this.codemirrorEditor = null;
+            }
+            this.codemirrorLoaded = false;
             this.editingSection = null;
             this.editorTemplate = null;
         },
@@ -205,7 +227,11 @@ document.addEventListener('alpine:init', () => {
 
         getDefaultData(template) {
             const data = {};
-            if (!template.fields) return data;
+            if (!template.fields || template.fields.length === 0) {
+                // Always add at least a placeholder to prevent empty object serialization issues
+                data._initialized = true;
+                return data;
+            }
             template.fields.forEach(f => {
                 data[f.name] = f.default !== undefined ? f.default : (f.type === 'repeater' ? [] : (f.type === 'toggle' ? false : ''));
             });
@@ -254,11 +280,57 @@ document.addEventListener('alpine:init', () => {
             return html;
         },
 
+        // Get full HTML for iframe preview
+        getPreviewHtml() {
+            const sectionHtml = this.generatePreviewHtml();
+
+            return `<!DOCTYPE html>
+                    <html lang="en">
+                    <head>
+                        <meta charset="UTF-8">
+                        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                        <script src="https://cdn.tailwindcss.com"></script>
+                        <style>
+                            body { margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+                            .page-builder-section { min-height: 100px; }
+                        </style>
+                    </head>
+                    <body class="bg-white">
+                        ${sectionHtml}
+                    </body>
+                    </html>`;
+        },
+
         escapeHtml(text) {
             if (!text) return '';
             const div = document.createElement('div');
             div.textContent = text;
             return div.innerHTML;
+        },
+
+        // Visual Editor Methods
+        getVisualEditorHtml() {
+            if (!this.editingSection || !this.editorTemplate) return '';
+
+            // If there's a custom HTML override, return that
+            if (this.editingSection.html_override) {
+                return this.editingSection.html_override;
+            }
+
+            // Otherwise generate HTML from the template and data
+            return this.generatePreviewHtml();
+        },
+
+        syncVisualEditorContent(element) {
+            if (!this.editingSection) return;
+
+            // Get the innerHTML of the contenteditable element
+            const html = element.innerHTML;
+
+            // Store as html_override
+            if (html && html.trim() !== '') {
+                this.editingSection.html_override = html;
+            }
         },
 
         copyPreviewHtml() {
@@ -271,12 +343,135 @@ document.addEventListener('alpine:init', () => {
         },
 
         loadDefaultHtml() {
-            this.editingSection.html_override = this.generatePreviewHtml();
+            const html = this.generatePreviewHtml();
+            this.editingSection.html_override = html;
+            if (this.codemirrorEditor) {
+                this.codemirrorEditor.setValue(html);
+            }
         },
 
         clearHtmlOverride() {
             if (confirm('Remove the HTML override and use the default template?')) {
                 this.editingSection.html_override = null;
+                if (this.codemirrorEditor) {
+                    this.codemirrorEditor.setValue('');
+                }
+            }
+        },
+
+        // CodeMirror Integration
+        initCodeMirror() {
+            // Skip if already loaded
+            if (this.codemirrorLoaded || typeof CodeMirror !== 'undefined') {
+                this.setupCodeMirror();
+                return;
+            }
+
+            // Load CodeMirror CSS
+            const cssLink = document.createElement('link');
+            cssLink.rel = 'stylesheet';
+            cssLink.href = 'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css';
+            document.head.appendChild(cssLink);
+
+            // Load dark theme
+            const themeCss = document.createElement('link');
+            themeCss.rel = 'stylesheet';
+            themeCss.href = 'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css';
+            document.head.appendChild(themeCss);
+
+            // Load CodeMirror JS
+            const script = document.createElement('script');
+            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js';
+            script.onload = () => {
+                // Load HTML mode
+                const modeScript = document.createElement('script');
+                modeScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js';
+                modeScript.onload = () => {
+                    const htmlModeScript = document.createElement('script');
+                    htmlModeScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js';
+                    htmlModeScript.onload = () => {
+                        // Load CSS mode for mixed content
+                        const cssModeScript = document.createElement('script');
+                        cssModeScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js';
+                        cssModeScript.onload = () => {
+                            // Load JS mode for mixed content
+                            const jsModeScript = document.createElement('script');
+                            jsModeScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js';
+                            jsModeScript.onload = () => {
+                                this.setupCodeMirror();
+                            };
+                            document.head.appendChild(jsModeScript);
+                        };
+                        document.head.appendChild(cssModeScript);
+                    };
+                    document.head.appendChild(htmlModeScript);
+                };
+                document.head.appendChild(modeScript);
+            };
+            document.head.appendChild(script);
+        },
+
+        setupCodeMirror() {
+            const container = this.$refs.codemirrorContainer;
+            const textarea = this.$refs.codeEditorTextarea;
+
+            if (!container || !textarea || typeof CodeMirror === 'undefined') {
+                return;
+            }
+
+            // Create CodeMirror instance
+            this.codemirrorEditor = CodeMirror(container, {
+                value: this.editingSection?.html_override || '',
+                mode: 'htmlmixed',
+                theme: 'material-darker',
+                lineNumbers: true,
+                lineWrapping: true,
+                indentUnit: 4,
+                tabSize: 4,
+                indentWithTabs: false,
+                autoCloseTags: true,
+                matchBrackets: true,
+                autoCloseBrackets: true,
+                styleActiveLine: true,
+                extraKeys: {
+                    'Ctrl-Space': 'autocomplete',
+                    'Tab': (cm) => {
+                        if (cm.somethingSelected()) {
+                            cm.indentSelection('add');
+                        } else {
+                            cm.replaceSelection('    ', 'end');
+                        }
+                    }
+                }
+            });
+
+            // Style the CodeMirror container
+            const cmElement = container.querySelector('.CodeMirror');
+            if (cmElement) {
+                cmElement.style.height = '100%';
+                cmElement.style.fontSize = '14px';
+                cmElement.style.fontFamily = "'Fira Code', 'JetBrains Mono', ui-monospace, monospace";
+            }
+
+            // Two-way binding: CodeMirror -> Alpine
+            this.codemirrorEditor.on('change', () => {
+                this.editingSection.html_override = this.codemirrorEditor.getValue();
+            });
+
+            // Hide the textarea
+            textarea.style.display = 'none';
+            this.codemirrorLoaded = true;
+
+            // Refresh after a short delay to ensure proper rendering
+            setTimeout(() => {
+                this.codemirrorEditor.refresh();
+            }, 100);
+        },
+
+        // Update CodeMirror when loading template
+        updateCodeMirrorContent(content) {
+            if (this.codemirrorEditor) {
+                this.codemirrorEditor.setValue(content || '');
             }
         },
 

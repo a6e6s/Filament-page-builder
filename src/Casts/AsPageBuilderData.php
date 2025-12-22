@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace A6e6s\FilamentPageBuilder\Casts;
+
+use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Cast for PageBuilder data that works with Filament forms.
+ * 
+ * This cast handles both reading and writing of PageBuilder JSON data,
+ * making it compatible with Livewire/Filament form editing.
+ * 
+ * For frontend rendering, use the RenderedPageBuilderBlocks cast instead,
+ * or call the PageBuilderRenderer manually.
+ * 
+ * Usage in your model:
+ * 
+ * ```php
+ * use A6e6s\FilamentPageBuilder\Casts\AsPageBuilderData;
+ * 
+ * protected $casts = [
+ *     'content' => AsPageBuilderData::class,
+ * ];
+ * ```
+ */
+class AsPageBuilderData implements CastsAttributes
+{
+    /**
+     * Transform the attribute from the underlying model values.
+     *
+     * @param  Model  $model
+     * @param  string  $key
+     * @param  mixed  $value
+     * @param  array<string, mixed>  $attributes
+     * @return array|null
+     */
+    public function get(Model $model, string $key, mixed $value, array $attributes): ?array
+    {
+        if (empty($value)) {
+            return [
+                'sections' => [],
+                'meta' => [
+                    'version' => '1.0',
+                    'updated_at' => now()->toIso8601String(),
+                ],
+            ];
+        }
+
+        $data = is_string($value) ? json_decode($value, true) : $value;
+
+        if (!is_array($data)) {
+            return [
+                'sections' => [],
+                'meta' => [
+                    'version' => '1.0',
+                    'updated_at' => now()->toIso8601String(),
+                ],
+            ];
+        }
+
+        // Ensure proper structure
+        if (!isset($data['sections'])) {
+            // Handle legacy format (direct array of sections)
+            if (isset($data[0]) && isset($data[0]['template_id'])) {
+                $data = [
+                    'sections' => $data,
+                    'meta' => [
+                        'version' => '1.0',
+                        'updated_at' => now()->toIso8601String(),
+                    ],
+                ];
+            } else {
+                $data['sections'] = [];
+            }
+        }
+
+        if (!isset($data['meta'])) {
+            $data['meta'] = [
+                'version' => '1.0',
+                'updated_at' => now()->toIso8601String(),
+            ];
+        }
+
+        // Sanitize sections to ensure all data objects have at least one property
+        // This prevents Livewire serialization issues with empty objects
+        $data['sections'] = array_map(function ($section) {
+            if (!isset($section['data']) || empty($section['data'])) {
+                $section['data'] = ['_initialized' => true];
+            }
+            if (!isset($section['visibility'])) {
+                $section['visibility'] = [
+                    'desktop' => true,
+                    'tablet' => true,
+                    'mobile' => true,
+                ];
+            }
+            return $section;
+        }, $data['sections'] ?? []);
+
+        return $data;
+    }
+
+    /**
+     * Transform the attribute to its underlying model values.
+     *
+     * @param  Model  $model
+     * @param  string  $key
+     * @param  mixed  $value
+     * @param  array<string, mixed>  $attributes
+     * @return string|null
+     */
+    public function set(Model $model, string $key, mixed $value, array $attributes): ?string
+    {
+        if (empty($value)) {
+            return null;
+        }
+
+        if (is_array($value)) {
+            // Clean up the _initialized placeholder before saving
+            if (isset($value['sections'])) {
+                $value['sections'] = array_map(function ($section) {
+                    if (isset($section['data']['_initialized'])) {
+                        unset($section['data']['_initialized']);
+                    }
+                    return $section;
+                }, $value['sections']);
+            }
+
+            return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+
+        if (is_string($value)) {
+            // Validate it's valid JSON
+            json_decode($value);
+            if (json_last_error() === JSON_ERROR_NONE) {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+}
