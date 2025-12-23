@@ -1,4 +1,10 @@
 /* Filament Page Builder Styles */
+
+/* Hide elements with x-cloak until Alpine.js loads */
+[x-cloak] {
+    display: none !important;
+}
+
 .fi-page-builder-container {
     display: flex;
     flex-direction: column;

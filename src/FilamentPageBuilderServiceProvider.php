@@ -55,7 +55,7 @@ class FilamentPageBuilderServiceProvider extends PackageServiceProvider
             ], "{$this->package->shortName()}-views");
         }
 
-        // Register assets with Filament
+        // Register assets with Filament - use asset() helper which loads from public/vendor
         FilamentAsset::register([
             Css::make('filament-page-builder-styles', asset('vendor/filament-page-builder/filament-page-builder.css')),
             Js::make('filament-page-builder-scripts', asset('vendor/filament-page-builder/filament-page-builder.js')),

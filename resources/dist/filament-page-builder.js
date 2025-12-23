@@ -20,6 +20,13 @@ document.addEventListener('alpine:init', () => {
         codemirrorLoaded: false,
         codemirrorEditor: null,
 
+        // Flowbite Preview Panel State
+        showCode: false,
+        previewDevice: 'desktop',
+        darkMode: true,
+        selectedFont: 'Inter',
+        codeExpanded: false,
+
         // Save as Template Modal State
         saveTemplateModal: {
             open: false,
@@ -252,13 +259,413 @@ document.addEventListener('alpine:init', () => {
                 return this.editingSection.html_override;
             }
 
-            // Generate basic HTML from template and data
             const data = this.editingSection.data;
+            const templateId = this.editingSection.template_id || this.editorTemplate.id;
             const customClasses = this.editingSection.custom_classes || '';
 
+            // Route to specific template renderer
+            return this.renderTemplate(templateId, data, customClasses);
+        },
+
+        // Template-specific renderers for proper Flowbite HTML
+        renderTemplate(templateId, data, customClasses) {
+            const renderers = {
+                'flowbite-hero-default': () => this.renderHeroDefault(data, customClasses),
+                'flowbite-hero-visual': () => this.renderHeroVisual(data, customClasses),
+                'flowbite-hero-video': () => this.renderHeroDefault(data, customClasses),
+                'flowbite-features-default': () => this.renderFeaturesDefault(data, customClasses),
+                'flowbite-features-cards': () => this.renderFeaturesCards(data, customClasses),
+                'flowbite-cta-default': () => this.renderCtaDefault(data, customClasses),
+                'flowbite-cta-newsletter': () => this.renderCtaNewsletter(data, customClasses),
+                'flowbite-pricing-cards': () => this.renderPricingCards(data, customClasses),
+                'flowbite-testimonials-cards': () => this.renderTestimonialsCards(data, customClasses),
+                'flowbite-team-grid': () => this.renderTeamGrid(data, customClasses),
+                'flowbite-footer-default': () => this.renderFooterDefault(data, customClasses),
+                'flowbite-faq-accordion': () => this.renderFaqAccordion(data, customClasses),
+                'flowbite-content-stats': () => this.renderContentStats(data, customClasses),
+                'flowbite-blog-cards': () => this.renderBlogCards(data, customClasses),
+                'flowbite-products-grid': () => this.renderProductsGrid(data, customClasses),
+            };
+
+            const renderer = renderers[templateId];
+            if (renderer) {
+                return renderer();
+            }
+
+            // Fallback to generic renderer
+            return this.renderGeneric(data, customClasses);
+        },
+
+        // Visual Hero with image on right side
+        renderHeroVisual(data, customClasses) {
+            const heading = this.escapeHtml(data.heading || 'Payments tool for software companies');
+            const subheading = this.escapeHtml(data.subheading || '');
+            const image = data.image || 'https://flowbite.s3.amazonaws.com/blocks/marketing-ui/hero/phone-mockup.png';
+            const ctaText = this.escapeHtml(data.cta_text || 'Get started');
+            const ctaUrl = data.cta_url || '#';
+            const features = data.features || [];
+            const darkMode = this.darkMode;
+
+            let featuresHtml = '';
+            if (features.length > 0) {
+                featuresHtml = `
+                <ul style="margin-bottom: 1.5rem;">
+                    ${features.map(f => `
+                        <li style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                            <svg style="width: 1rem; height: 1rem; color: #22c55e;" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                            </svg>
+                            <span style="color: ${darkMode ? '#9ca3af' : '#4b5563'};">${this.escapeHtml(f.text || '')}</span>
+                        </li>
+                    `).join('')}
+                </ul>`;
+            }
+
+            return `
+<section class="page-builder-section ${customClasses}" style="background: ${darkMode ? '#111827' : '#ffffff'}; padding: 2rem 1rem;">
+    <div style="display: flex; gap: 2rem; max-width: 1280px; margin: 0 auto; align-items: center;">
+        <div style="flex: 1; min-width: 0;">
+            <h1 style="font-size: 2.5rem; font-weight: 800; line-height: 1.1; margin-bottom: 1rem; color: ${darkMode ? '#ffffff' : '#111827'};">
+                ${heading}
+            </h1>
+            ${subheading ? `<p style="font-size: 1.125rem; color: ${darkMode ? '#9ca3af' : '#6b7280'}; margin-bottom: 1.5rem; line-height: 1.6;">${subheading}</p>` : ''}
+            ${featuresHtml}
+            ${ctaText ? `
+                <a href="${ctaUrl}" style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.5rem; background: #2563eb; color: white; border-radius: 0.5rem; font-weight: 500; text-decoration: none;">
+                    ${ctaText}
+                    <svg style="width: 1.25rem; height: 1.25rem;" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+                    </svg>
+                </a>
+            ` : ''}
+        </div>
+        <div style="flex: 1; display: flex; justify-content: center;">
+            ${image ? `<img src="${image}" alt="hero image" style="max-width: 100%; height: auto;">` : ''}
+        </div>
+    </div>
+</section>`;
+        },
+
+        // Default Hero with centered text
+        renderHeroDefault(data, customClasses) {
+            const heading = this.escapeHtml(data.heading || 'We invest in the world\'s potential');
+            const subheading = this.escapeHtml(data.subheading || '');
+            const ctaPrimaryText = this.escapeHtml(data.cta_primary_text || 'Get started');
+            const ctaPrimaryUrl = data.cta_primary_url || '#';
+            const ctaSecondaryText = this.escapeHtml(data.cta_secondary_text || 'Learn more');
+            const ctaSecondaryUrl = data.cta_secondary_url || '#';
+            const darkMode = this.darkMode;
+
+            return `
+<section class="page-builder-section ${customClasses} ${darkMode ? 'bg-gray-900' : 'bg-white'}">
+    <div class="py-8 px-4 mx-auto max-w-screen-xl text-center lg:py-16">
+        <h1 class="mb-4 text-4xl font-extrabold tracking-tight leading-none md:text-5xl lg:text-6xl ${darkMode ? 'text-white' : 'text-gray-900'}">
+            ${heading}
+        </h1>
+        ${subheading ? `<p class="mb-8 text-lg font-normal ${darkMode ? 'text-gray-400' : 'text-gray-500'} lg:text-xl sm:px-16 lg:px-48">${subheading}</p>` : ''}
+        <div class="flex flex-col space-y-4 sm:flex-row sm:justify-center sm:space-y-0 sm:space-x-4">
+            <a href="${ctaPrimaryUrl}" class="inline-flex justify-center items-center py-3 px-5 text-base font-medium text-center text-white rounded-lg bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300">
+                ${ctaPrimaryText}
+                <svg class="w-3.5 h-3.5 ml-2" fill="none" viewBox="0 0 14 10"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M1 5h12m0 0L9 1m4 4L9 9"/></svg>
+            </a>
+            <a href="${ctaSecondaryUrl}" class="inline-flex justify-center items-center py-3 px-5 text-base font-medium text-center ${darkMode ? 'text-white border-gray-700 hover:bg-gray-700' : 'text-gray-900 border-gray-300 hover:bg-gray-100'} rounded-lg border focus:ring-4 focus:ring-gray-100">
+                ${ctaSecondaryText}
+            </a>
+        </div>
+    </div>
+</section>`;
+        },
+
+        // Features with icons
+        renderFeaturesDefault(data, customClasses) {
+            const heading = this.escapeHtml(data.heading || 'Features');
+            const subheading = this.escapeHtml(data.subheading || '');
+            const features = data.features || [];
+            const darkMode = this.darkMode;
+
+            const featuresHtml = features.map(f => `
+                <div class="p-6 ${darkMode ? 'bg-gray-800' : 'bg-gray-50'} rounded-lg">
+                    <div class="flex justify-center items-center mb-4 w-10 h-10 rounded-lg ${darkMode ? 'bg-blue-900 text-blue-300' : 'bg-blue-100 text-blue-600'}">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10.394 2.08a1 1 0 00-.788 0l-7 3a1 1 0 000 1.84L5.25 8.051a.999.999 0 01.356-.257l4-1.714a1 1 0 11.788 1.838l-2.727 1.17 1.94.831a1 1 0 00.787 0l7-3a1 1 0 000-1.838l-7-3zM3.31 9.397L5 10.12v4.102a8.969 8.969 0 00-1.05-.174 1 1 0 01-.89-.89 11.115 11.115 0 01.25-3.762z"/></svg>
+                    </div>
+                    <h3 class="mb-2 text-xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}">${this.escapeHtml(f.title || '')}</h3>
+                    <p class="${darkMode ? 'text-gray-400' : 'text-gray-500'}">${this.escapeHtml(f.description || '')}</p>
+                </div>
+            `).join('');
+
+            return `
+<section class="page-builder-section ${customClasses} ${darkMode ? 'bg-gray-900' : 'bg-white'}">
+    <div class="py-8 px-4 mx-auto max-w-screen-xl sm:py-16 lg:px-6">
+        <div class="max-w-screen-md mb-8 lg:mb-16">
+            <h2 class="mb-4 text-4xl tracking-tight font-extrabold ${darkMode ? 'text-white' : 'text-gray-900'}">${heading}</h2>
+            ${subheading ? `<p class="${darkMode ? 'text-gray-400' : 'text-gray-500'} sm:text-xl">${subheading}</p>` : ''}
+        </div>
+        <div class="space-y-8 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-12 md:space-y-0">
+            ${featuresHtml}
+        </div>
+    </div>
+</section>`;
+        },
+
+        // Features with cards
+        renderFeaturesCards(data, customClasses) {
+            return this.renderFeaturesDefault(data, customClasses); // Similar structure
+        },
+
+        // CTA Default
+        renderCtaDefault(data, customClasses) {
+            const heading = this.escapeHtml(data.heading || 'Start your free trial today');
+            const subheading = this.escapeHtml(data.subheading || '');
+            const ctaText = this.escapeHtml(data.cta_text || 'Get started');
+            const ctaUrl = data.cta_url || '#';
+            const darkMode = this.darkMode;
+
+            return `
+<section class="page-builder-section ${customClasses} ${darkMode ? 'bg-gray-900' : 'bg-white'}">
+    <div class="py-8 px-4 mx-auto max-w-screen-xl sm:py-16 lg:px-6">
+        <div class="mx-auto max-w-screen-sm text-center">
+            <h2 class="mb-4 text-4xl tracking-tight font-extrabold leading-tight ${darkMode ? 'text-white' : 'text-gray-900'}">${heading}</h2>
+            ${subheading ? `<p class="mb-6 font-light ${darkMode ? 'text-gray-400' : 'text-gray-500'} md:text-lg">${subheading}</p>` : ''}
+            <a href="${ctaUrl}" class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 mr-2 mb-2 focus:outline-none">${ctaText}</a>
+        </div>
+    </div>
+</section>`;
+        },
+
+        // CTA Newsletter
+        renderCtaNewsletter(data, customClasses) {
+            const heading = this.escapeHtml(data.heading || 'Sign up for our newsletter');
+            const subheading = this.escapeHtml(data.subheading || '');
+            const darkMode = this.darkMode;
+
+            return `
+<section class="page-builder-section ${customClasses} ${darkMode ? 'bg-gray-900' : 'bg-white'}">
+    <div class="py-8 px-4 mx-auto max-w-screen-xl lg:py-16 lg:px-6">
+        <div class="mx-auto max-w-screen-md sm:text-center">
+            <h2 class="mb-4 text-3xl tracking-tight font-extrabold ${darkMode ? 'text-white' : 'text-gray-900'} sm:text-4xl">${heading}</h2>
+            ${subheading ? `<p class="mx-auto mb-8 max-w-2xl font-light ${darkMode ? 'text-gray-400' : 'text-gray-500'} md:mb-12 sm:text-xl">${subheading}</p>` : ''}
+            <form class="mx-auto max-w-screen-sm">
+                <div class="flex items-center mb-3">
+                    <input type="email" class="block p-3 w-full text-sm ${darkMode ? 'text-white bg-gray-700 border-gray-600' : 'text-gray-900 bg-gray-50 border-gray-300'} rounded-lg border" placeholder="Enter your email" required>
+                    <button type="submit" class="ml-2 py-3 px-5 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800">Subscribe</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>`;
+        },
+
+        // Pricing Cards
+        renderPricingCards(data, customClasses) {
+            const heading = this.escapeHtml(data.heading || 'Pricing Plans');
+            const subheading = this.escapeHtml(data.subheading || '');
+            const plans = data.plans || [];
+            const darkMode = this.darkMode;
+
+            const plansHtml = plans.map((plan, index) => `
+                <div class="flex flex-col p-6 mx-auto max-w-lg text-center ${darkMode ? 'text-white bg-gray-800 border-gray-700' : 'text-gray-900 bg-white border-gray-100'} rounded-lg border shadow xl:p-8">
+                    <h3 class="mb-4 text-2xl font-semibold">${this.escapeHtml(plan.name || 'Plan')}</h3>
+                    <p class="${darkMode ? 'text-gray-400' : 'text-gray-500'} sm:text-lg">${this.escapeHtml(plan.description || '')}</p>
+                    <div class="flex justify-center items-baseline my-8">
+                        <span class="mr-2 text-5xl font-extrabold">${this.escapeHtml(plan.price || '$0')}</span>
+                        <span class="${darkMode ? 'text-gray-400' : 'text-gray-500'}">/month</span>
+                    </div>
+                    <a href="#" class="text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:ring-blue-200 font-medium rounded-lg text-sm px-5 py-2.5 text-center">Get started</a>
+                </div>
+            `).join('');
+
+            return `
+<section class="page-builder-section ${customClasses} ${darkMode ? 'bg-gray-900' : 'bg-white'}">
+    <div class="py-8 px-4 mx-auto max-w-screen-xl lg:py-16 lg:px-6">
+        <div class="mx-auto max-w-screen-md text-center mb-8 lg:mb-12">
+            <h2 class="mb-4 text-4xl tracking-tight font-extrabold ${darkMode ? 'text-white' : 'text-gray-900'}">${heading}</h2>
+            ${subheading ? `<p class="mb-5 font-light ${darkMode ? 'text-gray-400' : 'text-gray-500'} sm:text-xl">${subheading}</p>` : ''}
+        </div>
+        <div class="space-y-8 lg:grid lg:grid-cols-3 sm:gap-6 xl:gap-10 lg:space-y-0">
+            ${plansHtml}
+        </div>
+    </div>
+</section>`;
+        },
+
+        // Testimonials
+        renderTestimonialsCards(data, customClasses) {
+            const heading = this.escapeHtml(data.heading || 'Testimonials');
+            const testimonials = data.testimonials || [];
+            const darkMode = this.darkMode;
+
+            const testimonialsHtml = testimonials.map(t => `
+                <div class="p-6 ${darkMode ? 'bg-gray-800' : 'bg-gray-50'} rounded-lg">
+                    <p class="mb-4 ${darkMode ? 'text-gray-400' : 'text-gray-500'} italic">"${this.escapeHtml(t.quote || '')}"</p>
+                    <div class="flex items-center">
+                        <img class="w-10 h-10 rounded-full mr-4" src="${t.avatar || 'https://flowbite.s3.amazonaws.com/blocks/marketing-ui/avatars/karen-nelson.png'}" alt="avatar">
+                        <div>
+                            <p class="font-semibold ${darkMode ? 'text-white' : 'text-gray-900'}">${this.escapeHtml(t.name || '')}</p>
+                            <p class="${darkMode ? 'text-gray-400' : 'text-gray-500'} text-sm">${this.escapeHtml(t.role || '')}</p>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            return `
+<section class="page-builder-section ${customClasses} ${darkMode ? 'bg-gray-900' : 'bg-white'}">
+    <div class="py-8 px-4 mx-auto max-w-screen-xl lg:py-16 lg:px-6">
+        <h2 class="mb-8 text-3xl font-extrabold text-center ${darkMode ? 'text-white' : 'text-gray-900'}">${heading}</h2>
+        <div class="grid gap-8 lg:grid-cols-3">
+            ${testimonialsHtml}
+        </div>
+    </div>
+</section>`;
+        },
+
+        // Team Grid
+        renderTeamGrid(data, customClasses) {
+            const heading = this.escapeHtml(data.heading || 'Our Team');
+            const members = data.members || [];
+            const darkMode = this.darkMode;
+
+            const membersHtml = members.map(m => `
+                <div class="text-center ${darkMode ? 'text-gray-400' : 'text-gray-500'}">
+                    <img class="mx-auto mb-4 w-36 h-36 rounded-full" src="${m.photo || 'https://flowbite.s3.amazonaws.com/blocks/marketing-ui/avatars/bonnie-green.png'}" alt="${this.escapeHtml(m.name || '')}">
+                    <h3 class="mb-1 text-2xl font-bold tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}">${this.escapeHtml(m.name || '')}</h3>
+                    <p>${this.escapeHtml(m.role || '')}</p>
+                </div>
+            `).join('');
+
+            return `
+<section class="page-builder-section ${customClasses} ${darkMode ? 'bg-gray-900' : 'bg-white'}">
+    <div class="py-8 px-4 mx-auto max-w-screen-xl lg:py-16 lg:px-6">
+        <div class="mx-auto max-w-screen-sm text-center mb-8 lg:mb-16">
+            <h2 class="mb-4 text-4xl tracking-tight font-extrabold ${darkMode ? 'text-white' : 'text-gray-900'}">${heading}</h2>
+        </div>
+        <div class="grid gap-8 mb-6 lg:mb-16 md:grid-cols-2 lg:grid-cols-4">
+            ${membersHtml}
+        </div>
+    </div>
+</section>`;
+        },
+
+        // Footer
+        renderFooterDefault(data, customClasses) {
+            const darkMode = this.darkMode;
+            return `
+<footer class="page-builder-section ${customClasses} p-4 ${darkMode ? 'bg-gray-800' : 'bg-white'} md:p-8 lg:p-10">
+    <div class="mx-auto max-w-screen-xl text-center">
+        <span class="text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'} sm:text-center">© 2024. All Rights Reserved.</span>
+    </div>
+</footer>`;
+        },
+
+        // FAQ Accordion
+        renderFaqAccordion(data, customClasses) {
+            const heading = this.escapeHtml(data.heading || 'Frequently Asked Questions');
+            const faqs = data.faqs || [];
+            const darkMode = this.darkMode;
+
+            const faqsHtml = faqs.map((faq, i) => `
+                <div class="mb-4">
+                    <h3 class="flex items-center mb-2 text-lg font-medium ${darkMode ? 'text-white' : 'text-gray-900'}">
+                        <svg class="flex-shrink-0 mr-2 w-5 h-5 text-gray-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"></path></svg>
+                        ${this.escapeHtml(faq.question || '')}
+                    </h3>
+                    <p class="${darkMode ? 'text-gray-400' : 'text-gray-500'}">${this.escapeHtml(faq.answer || '')}</p>
+                </div>
+            `).join('');
+
+            return `
+<section class="page-builder-section ${customClasses} ${darkMode ? 'bg-gray-900' : 'bg-white'}">
+    <div class="py-8 px-4 mx-auto max-w-screen-xl sm:py-16 lg:px-6">
+        <h2 class="mb-8 text-4xl tracking-tight font-extrabold ${darkMode ? 'text-white' : 'text-gray-900'}">${heading}</h2>
+        <div class="grid pt-8 text-left border-t ${darkMode ? 'border-gray-700' : 'border-gray-200'} md:gap-16 md:grid-cols-2">
+            ${faqsHtml}
+        </div>
+    </div>
+</section>`;
+        },
+
+        // Content Stats
+        renderContentStats(data, customClasses) {
+            const stats = data.stats || [];
+            const darkMode = this.darkMode;
+
+            const statsHtml = stats.map(s => `
+                <div class="text-center">
+                    <h3 class="text-3xl font-extrabold ${darkMode ? 'text-white' : 'text-gray-900'}">${this.escapeHtml(s.value || '0')}</h3>
+                    <p class="${darkMode ? 'text-gray-400' : 'text-gray-500'}">${this.escapeHtml(s.label || '')}</p>
+                </div>
+            `).join('');
+
+            return `
+<section class="page-builder-section ${customClasses} ${darkMode ? 'bg-gray-900' : 'bg-white'}">
+    <div class="py-8 px-4 mx-auto max-w-screen-xl lg:py-16 lg:px-6">
+        <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            ${statsHtml}
+        </div>
+    </div>
+</section>`;
+        },
+
+        // Blog Cards
+        renderBlogCards(data, customClasses) {
+            const heading = this.escapeHtml(data.heading || 'Our Blog');
+            const posts = data.posts || [];
+            const darkMode = this.darkMode;
+
+            const postsHtml = posts.map(p => `
+                <article class="p-6 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} rounded-lg border shadow-md">
+                    <h2 class="mb-2 text-2xl font-bold tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}">${this.escapeHtml(p.title || '')}</h2>
+                    <p class="mb-5 font-light ${darkMode ? 'text-gray-400' : 'text-gray-500'}">${this.escapeHtml(p.excerpt || '')}</p>
+                    <a href="${p.url || '#'}" class="inline-flex items-center font-medium text-blue-600 hover:underline">Read more →</a>
+                </article>
+            `).join('');
+
+            return `
+<section class="page-builder-section ${customClasses} ${darkMode ? 'bg-gray-900' : 'bg-white'}">
+    <div class="py-8 px-4 mx-auto max-w-screen-xl lg:py-16 lg:px-6">
+        <div class="mx-auto max-w-screen-sm text-center lg:mb-16 mb-8">
+            <h2 class="mb-4 text-3xl lg:text-4xl tracking-tight font-extrabold ${darkMode ? 'text-white' : 'text-gray-900'}">${heading}</h2>
+        </div>
+        <div class="grid gap-8 lg:grid-cols-2">
+            ${postsHtml}
+        </div>
+    </div>
+</section>`;
+        },
+
+        // Products Grid (E-commerce)
+        renderProductsGrid(data, customClasses) {
+            const heading = this.escapeHtml(data.heading || 'Our Products');
+            const products = data.products || [];
+            const darkMode = this.darkMode;
+
+            const productsHtml = products.map(p => `
+                <div class="w-full max-w-sm ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} rounded-lg shadow border">
+                    <img class="p-8 rounded-t-lg" src="${p.image || 'https://flowbite.s3.amazonaws.com/blocks/e-commerce/imac-front.svg'}" alt="${this.escapeHtml(p.name || '')}">
+                    <div class="px-5 pb-5">
+                        <h5 class="text-xl font-semibold tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}">${this.escapeHtml(p.name || '')}</h5>
+                        <div class="flex items-center justify-between mt-4">
+                            <span class="text-3xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}">${this.escapeHtml(p.price || '$0')}</span>
+                            <a href="#" class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center">Add to cart</a>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            return `
+<section class="page-builder-section ${customClasses} ${darkMode ? 'bg-gray-900' : 'bg-white'}">
+    <div class="py-8 px-4 mx-auto max-w-screen-xl lg:py-16 lg:px-6">
+        <h2 class="mb-8 text-3xl font-extrabold text-center ${darkMode ? 'text-white' : 'text-gray-900'}">${heading}</h2>
+        <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            ${productsHtml}
+        </div>
+    </div>
+</section>`;
+        },
+
+        // Generic fallback renderer
+        renderGeneric(data, customClasses) {
             let html = '<section class="page-builder-section ' + customClasses + '">\n    <div class="container mx-auto px-4 py-16">\n';
 
-            // Add content based on data fields
             if (data.heading) {
                 html += '        <h2 class="text-3xl font-bold text-center">' + this.escapeHtml(data.heading) + '</h2>\n';
             }
@@ -283,19 +690,30 @@ document.addEventListener('alpine:init', () => {
         // Get full HTML for iframe preview
         getPreviewHtml() {
             const sectionHtml = this.generatePreviewHtml();
+            const bgClass = this.darkMode ? 'bg-gray-900' : 'bg-white';
+            const fontFamily = this.selectedFont || 'Inter';
+            const darkClass = this.darkMode ? 'dark' : '';
 
             return `<!DOCTYPE html>
-                    <html lang="en">
+                    <html lang="en" class="${darkClass}">
                     <head>
                         <meta charset="UTF-8">
                         <meta name="viewport" content="width=device-width, initial-scale=1.0">
                         <script src="https://cdn.tailwindcss.com"></script>
+                        <link rel="preconnect" href="https://fonts.googleapis.com">
+                        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+                        <link href="https://fonts.googleapis.com/css2?family=${fontFamily.replace(' ', '+')}:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+                        <script>
+                            tailwind.config = {
+                                darkMode: 'class'
+                            }
+                        </script>
                         <style>
-                            body { margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+                            body { margin: 0; padding: 0; font-family: '${fontFamily}', system-ui, -apple-system, sans-serif; }
                             .page-builder-section { min-height: 100px; }
                         </style>
                     </head>
-                    <body class="bg-white">
+                    <body class="${bgClass}">
                         ${sectionHtml}
                     </body>
                     </html>`;
