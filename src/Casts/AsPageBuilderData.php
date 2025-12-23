@@ -86,7 +86,7 @@ class AsPageBuilderData implements CastsAttributes
 
         // Sanitize sections to ensure all data objects have at least one property
         // This prevents Livewire serialization issues with empty objects
-        $data['sections'] = array_map(function ($section) {
+        $sections = array_map(function ($section, $index) {
             if (!isset($section['data']) || empty($section['data'])) {
                 $section['data'] = ['_initialized' => true];
             }
@@ -97,8 +97,19 @@ class AsPageBuilderData implements CastsAttributes
                     'mobile' => true,
                 ];
             }
+            // Ensure order property exists
+            if (!isset($section['order'])) {
+                $section['order'] = $index;
+            }
             return $section;
-        }, $data['sections'] ?? []);
+        }, $data['sections'] ?? [], array_keys($data['sections'] ?? []));
+
+        // Sort sections by order to ensure correct display order
+        usort($sections, function ($a, $b) {
+            return ($a['order'] ?? 0) <=> ($b['order'] ?? 0);
+        });
+
+        $data['sections'] = $sections;
 
         return $data;
     }
@@ -119,14 +130,23 @@ class AsPageBuilderData implements CastsAttributes
         }
 
         if (is_array($value)) {
-            // Clean up the _initialized placeholder before saving
-            if (isset($value['sections'])) {
-                $value['sections'] = array_map(function ($section) {
+            // Clean up and normalize sections before saving
+            if (isset($value['sections']) && is_array($value['sections'])) {
+                // Sort sections by order first
+                usort($value['sections'], function ($a, $b) {
+                    return ($a['order'] ?? 0) <=> ($b['order'] ?? 0);
+                });
+
+                // Normalize order values and clean up _initialized
+                $value['sections'] = array_map(function ($section, $index) {
+                    // Remove the _initialized placeholder
                     if (isset($section['data']['_initialized'])) {
                         unset($section['data']['_initialized']);
                     }
+                    // Ensure order is set to the current index (0-based)
+                    $section['order'] = $index;
                     return $section;
-                }, $value['sections']);
+                }, $value['sections'], array_keys($value['sections']));
             }
 
             return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

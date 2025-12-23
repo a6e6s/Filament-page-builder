@@ -1,6 +1,6 @@
 <x-dynamic-component :component="$getFieldWrapperView()" :field="$field">
     <div x-data="pageBuilder({
-            state: $wire.$entangle('{{ $getStatePath() }}'),
+            state: $wire.$entangle('{{ $getStatePath() }}').live,
             templates: {{ Js::from($getTemplates()) }},
             groupLabels: {{ Js::from($getGroupLabels()) }},
             allowCustomSections: {{ Js::from($getAllowCustomSections()) }},
@@ -455,8 +455,8 @@
                             :style="showCode ? 'flex: 1;' : 'flex: 1;'">
 
                             {{-- Preview Container with Device Frame --}}
-                            <div style="flex: 1; display: flex; justify-content: flex-start; align-items: flex-start; padding: 1rem; overflow: auto;"
-                                :style="darkMode ? 'background: #111827;' : 'background: #f3f4f6;'">
+                            <div
+                                style="flex: 1; display: flex; justify-content: flex-start; align-items: flex-start; overflow: auto;background: #f3f4f6;">
 
                                 {{-- Device Frame - Allow horizontal scroll for full preview --}}
                                 <div style="transition: all 0.3s ease; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); border-radius: 0.5rem; overflow: hidden; flex-shrink: 0;"

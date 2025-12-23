@@ -75,6 +75,16 @@ document.addEventListener('alpine:init', () => {
             });
 
             this.$nextTick(() => this.initSortable());
+
+            // Auto-load template code when Show Code is clicked
+            this.$watch('showCode', (newValue) => {
+                if (newValue && this.editingSection) {
+                    // Only populate if html_override is empty
+                    if (!this.editingSection.html_override) {
+                        this.loadDefaultHtml();
+                    }
+                }
+            });
         },
 
         initSortable() {
@@ -89,11 +99,32 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
+            // Destroy existing instance if any
+            if (this.sortableInstance) {
+                this.sortableInstance.destroy();
+            }
+
             this.sortableInstance = new Sortable(container, {
                 animation: 150,
                 handle: '.drag-handle',
                 ghostClass: 'sortable-ghost',
-                onEnd: (evt) => this.reorderSections(evt.oldIndex, evt.newIndex),
+                onEnd: (evt) => {
+                    // Get the section ID from the moved element
+                    const movedElement = evt.item;
+                    const sectionId = movedElement.getAttribute('data-section-id');
+
+                    if (!sectionId) {
+                        console.warn('No section ID found on moved element');
+                        return;
+                    }
+
+                    // Get new order from DOM elements
+                    const allElements = container.querySelectorAll('[data-section-id]');
+                    const newOrder = Array.from(allElements).map(el => el.getAttribute('data-section-id'));
+
+                    // Reorder sections based on new DOM order
+                    this.reorderSectionsByIds(newOrder);
+                },
             });
         },
 
@@ -150,15 +181,19 @@ document.addEventListener('alpine:init', () => {
                 created_at: new Date().toISOString(),
                 updated_at: new Date().toISOString(),
             };
-            this.state.sections.push(newSection);
+            // Use spread to create new array for proper reactivity
+            this.state.sections = [...this.state.sections, newSection];
             this.touch();
         },
 
         removeSection(sectionId) {
             const idx = this.state.sections.findIndex(s => s.id === sectionId);
             if (idx > -1) {
-                this.state.sections.splice(idx, 1);
-                this.state.sections.forEach((s, i) => s.order = i);
+                // Create new array without the removed section
+                const updatedSections = this.state.sections
+                    .filter(s => s.id !== sectionId)
+                    .map((s, i) => ({ ...s, order: i }));
+                this.state.sections = updatedSections;
                 this.touch();
             }
         },
@@ -171,19 +206,85 @@ document.addEventListener('alpine:init', () => {
                 dup.order = this.state.sections.length;
                 dup.created_at = new Date().toISOString();
                 dup.updated_at = new Date().toISOString();
-                this.state.sections.push(dup);
+                // Use spread to create new array for proper reactivity
+                this.state.sections = [...this.state.sections, dup];
                 this.touch();
             }
         },
 
         reorderSections(oldIdx, newIdx) {
             if (oldIdx === newIdx) return;
-            const sections = [...this.state.sections].sort((a, b) => a.order - b.order);
-            const [moved] = sections.splice(oldIdx, 1);
-            sections.splice(newIdx, 0, moved);
-            sections.forEach((s, i) => { s.order = i; s.updated_at = new Date().toISOString(); });
-            this.state.sections = sections;
-            this.touch();
+
+            try {
+                // Deep clone all sections to avoid reference issues
+                const allSections = JSON.parse(JSON.stringify(this.state.sections));
+
+                // Sort by current order to get visual order
+                allSections.sort((a, b) => (a.order || 0) - (b.order || 0));
+
+                const sectionCount = allSections.length;
+                if (sectionCount === 0) return;
+
+                // Clamp indices to valid range instead of rejecting
+                oldIdx = Math.max(0, Math.min(oldIdx, sectionCount - 1));
+                newIdx = Math.max(0, Math.min(newIdx, sectionCount - 1));
+
+                if (oldIdx === newIdx) return;
+
+                // Move the section from oldIdx to newIdx
+                const [movedSection] = allSections.splice(oldIdx, 1);
+                if (!movedSection) {
+                    console.warn('No section found at index:', oldIdx);
+                    return;
+                }
+                allSections.splice(newIdx, 0, movedSection);
+
+                // Update order property for all sections
+                allSections.forEach((section, index) => {
+                    section.order = index;
+                    section.updated_at = new Date().toISOString();
+                });
+
+                // Replace the entire sections array
+                this.state.sections = allSections;
+                this.touch();
+            } catch (error) {
+                console.error('Error reordering sections:', error);
+            }
+        },
+
+        // Reorder sections based on array of section IDs (from DOM order)
+        reorderSectionsByIds(orderedIds) {
+            try {
+                if (!orderedIds || orderedIds.length === 0) return;
+
+                // Create a map of sections by ID for quick lookup
+                const sectionMap = new Map();
+                this.state.sections.forEach(section => {
+                    sectionMap.set(section.id, section);
+                });
+
+                // Build new sections array in the order specified by orderedIds
+                const reorderedSections = [];
+                orderedIds.forEach((id, index) => {
+                    const section = sectionMap.get(id);
+                    if (section) {
+                        // Deep clone to avoid reference issues
+                        const clonedSection = JSON.parse(JSON.stringify(section));
+                        clonedSection.order = index;
+                        clonedSection.updated_at = new Date().toISOString();
+                        reorderedSections.push(clonedSection);
+                    }
+                });
+
+                // Only update if we have sections
+                if (reorderedSections.length > 0) {
+                    this.state.sections = reorderedSections;
+                    this.touch();
+                }
+            } catch (error) {
+                console.error('Error reordering sections by IDs:', error);
+            }
         },
 
         clearAllSections() {
@@ -226,7 +327,10 @@ document.addEventListener('alpine:init', () => {
             const idx = this.state.sections.findIndex(s => s.id === this.editingSection.id);
             if (idx > -1) {
                 this.editingSection.updated_at = new Date().toISOString();
-                this.state.sections[idx] = JSON.parse(JSON.stringify(this.editingSection));
+                // Create new array to trigger reactivity
+                const updatedSections = [...this.state.sections];
+                updatedSections[idx] = JSON.parse(JSON.stringify(this.editingSection));
+                this.state.sections = updatedSections;
                 this.touch();
             }
             this.closeEditor();
@@ -246,8 +350,17 @@ document.addEventListener('alpine:init', () => {
         },
 
         touch() {
-            if (!this.state.meta) this.state.meta = { version: '1.0' };
-            this.state.meta.updated_at = new Date().toISOString();
+            // Force a complete state reassignment to trigger $entangle sync with Livewire
+            // This is necessary because $entangle doesn't detect nested property changes
+            this.state = {
+                ...this.state,
+                sections: [...this.state.sections],
+                meta: {
+                    ...(this.state.meta || {}),
+                    version: '1.0',
+                    updated_at: new Date().toISOString()
+                }
+            };
         },
 
         // Code Tab Methods

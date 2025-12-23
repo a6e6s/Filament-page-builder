@@ -78,7 +78,7 @@ class SectionTemplateRegistry
                     'fields' => [
                         ['name' => 'heading', 'type' => 'text', 'label' => 'Heading', 'default' => 'We invest in the world\'s potential'],
                         ['name' => 'subheading', 'type' => 'textarea', 'label' => 'Subheading', 'default' => 'Here at Flowbite we focus on markets where technology and innovation can unlock value.'],
-                        ['name' => 'video_url', 'type' => 'text', 'label' => 'Video URL (YouTube/Vimeo)', 'default' => 'https://www.youtube.com/watch?v=kRlbbKZIMFU&pp=ugUHEgVlbi1VUw%3D%3D'],
+                        ['name' => 'video_url', 'type' => 'text', 'label' => 'Video URL (YouTube/Vimeo)', 'default' => ''],
                         ['name' => 'video_thumbnail', 'type' => 'image', 'label' => 'Video Thumbnail'],
                         ['name' => 'cta_text', 'type' => 'text', 'label' => 'Button Text', 'default' => 'Get started'],
                         ['name' => 'cta_url', 'type' => 'text', 'label' => 'Button URL', 'default' => '#'],

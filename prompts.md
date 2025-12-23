@@ -87,3 +87,26 @@ Additionally:
 ## 🔹 Prompt H: Filament Resource Integration Example
 Provide a sample Filament Resource (e.g., PageResource) that uses PageBuilder::make('content') in its form, and shows how to display a preview or rendered output in the view() or table().
 
+
+
+
+
+## 🔹 Prompt I: Refactor Default Templates to Use Flowbite
+Refactor the filament-page-builder plugin to use Flowbite as the primary design and component system for all default section templates. Specifically:
+
+1. Update Default Templates
+Replace all built-in section templates (hero, pricing, team, etc.) with Flowbite’s official component markup (from flowbite.com/blocks)
+Ensure templates use Flowbite’s semantic class structure and data attributes (e.g., data-carousel, data-accordion)
+Group templates by Flowbite’s categories (Marketing, Application, E-commerce, etc.)
+
+
+
+issues:
+- ✅ when i click on Show Code i would like the section code to be loaded directly without the need to click load template
+- ✅ the sort order of the sections inside the Page Canvas is not working, when i rearrange sections the order is not saved
+
+feacher 
+- when highlighting any html element in the priview tap i would like to add the option to add a custom its options
+- i would like to add for any image on the  section the option to upload an image to the storage and get the path of the image
+- i would like to add to the section settings the option to add a custom class to the section
+- i would like to add to the section settings the option to add a background color or gradient or image or video
