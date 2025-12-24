@@ -76,7 +76,8 @@ class PageBuilderRenderer
                     'customClasses' => $customClasses,
                 ])->render();
 
-                return $this->wrapSection($section, $rendered);
+                // Blade views handle their own background, so use simple wrapper
+                return $this->wrapSectionSimple($section, $rendered);
             } catch (\Throwable $e) {
                 return $this->renderFallback("Error rendering template: {$templateId} - {$e->getMessage()}");
             }
@@ -102,7 +103,58 @@ class PageBuilderRenderer
     }
 
     /**
-     * Wrap a section with visibility classes and container.
+     * Simple wrapper for Blade views - just adds visibility classes and ID directly to the content.
+     * Blade views handle their own background styling, so no wrapper div is added.
+     */
+    protected function wrapSectionSimple(array $section, string $content): string
+    {
+        $visibility = $section['visibility'] ?? ['desktop' => true, 'tablet' => true, 'mobile' => true];
+        $sectionId = $section['id'] ?? '';
+
+        $visibilityClasses = [];
+
+        // Build visibility classes
+        if (!($visibility['mobile'] ?? true)) {
+            $visibilityClasses[] = 'hidden sm:block';
+        }
+        if (!($visibility['tablet'] ?? true)) {
+            $visibilityClasses[] = 'sm:hidden lg:block';
+        }
+        if (!($visibility['desktop'] ?? true)) {
+            $visibilityClasses[] = 'lg:hidden';
+        }
+
+        // Build attributes to inject
+        $idAttr = $sectionId ? ' id="section-' . htmlspecialchars($sectionId) . '"' : '';
+        $visibilityStr = implode(' ', $visibilityClasses);
+
+        // If we have attributes to inject, add them to the first element
+        if ($idAttr || !empty($visibilityClasses)) {
+            // Find the first opening tag and inject attributes
+            $content = preg_replace_callback(
+                '/^(<[a-z]+)(\s+class="([^"]*)")?/i',
+                function ($matches) use ($idAttr, $visibilityStr) {
+                    $tag = $matches[1];
+                    $existingClass = $matches[3] ?? '';
+
+                    // Merge visibility classes with existing classes
+                    if (!empty($visibilityStr)) {
+                        $existingClass = trim($existingClass . ' ' . $visibilityStr);
+                    }
+
+                    $classAttr = $existingClass ? ' class="' . $existingClass . '"' : '';
+                    return $tag . $idAttr . $classAttr;
+                },
+                $content,
+                1
+            );
+        }
+
+        return $content;
+    }
+
+    /**
+     * Wrap a section with visibility classes, background styles, and container.
      */
     protected function wrapSection(array $section, string $content): string
     {
@@ -130,7 +182,97 @@ class PageBuilderRenderer
         $classString = implode(' ', $classes);
         $idAttr = $sectionId ? " id=\"section-{$sectionId}\"" : '';
 
-        return "<div class=\"{$classString}\"{$idAttr}>\n{$content}\n</div>\n";
+        // Build background styles
+        $styles = $this->buildBackgroundStyles($section);
+        $styleAttr = $styles ? " style=\"{$styles}\"" : '';
+
+        // Build video background HTML if applicable
+        $videoHtml = $this->buildVideoBackgroundHtml($section);
+        $overlayHtml = $this->buildOverlayHtml($section);
+
+        return "<div class=\"{$classString}\"{$idAttr}{$styleAttr}>\n{$videoHtml}{$overlayHtml}{$content}\n</div>\n";
+    }
+
+    /**
+     * Build CSS styles for section background.
+     */
+    protected function buildBackgroundStyles(array $section): string
+    {
+        $bgType = $section['background_type'] ?? '';
+
+        if (empty($bgType) || $bgType === 'none') {
+            return '';
+        }
+
+        $styles = 'position: relative;';
+
+        switch ($bgType) {
+            case 'color':
+                $color = $section['background_color'] ?? '#ffffff';
+                $styles .= " background-color: {$color};";
+                break;
+
+            case 'gradient':
+                $gradient = $section['background_gradient'] ?? 'linear-gradient(to right, #3b82f6, #8b5cf6)';
+                $styles .= " background: {$gradient};";
+                break;
+
+            case 'image':
+                $image = $section['background_image'] ?? '';
+                if ($image) {
+                    $size = $section['background_size'] ?? 'cover';
+                    $position = $section['background_position'] ?? 'center';
+                    $styles .= " background-image: url('{$image}'); background-size: {$size}; background-position: {$position}; background-repeat: no-repeat;";
+                }
+                break;
+
+            case 'video':
+                $styles .= ' overflow: hidden;';
+                break;
+        }
+
+        return $styles;
+    }
+
+    /**
+     * Build HTML for video background.
+     */
+    protected function buildVideoBackgroundHtml(array $section): string
+    {
+        if (($section['background_type'] ?? '') !== 'video') {
+            return '';
+        }
+
+        $video = $section['background_video'] ?? '';
+        if (empty($video)) {
+            return '';
+        }
+
+        $fallback = $section['background_video_fallback'] ?? '';
+        $posterAttr = $fallback ? " poster=\"" . e($fallback) . "\"" : '';
+
+        return <<<HTML
+<div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; z-index: 0;">
+    <video autoplay muted loop playsinline style="min-width: 100%; min-height: 100%; width: auto; height: auto; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); object-fit: cover;"{$posterAttr}>
+        <source src="{$video}" type="video/mp4">
+    </video>
+</div>
+HTML;
+    }
+
+    /**
+     * Build HTML for overlay.
+     */
+    protected function buildOverlayHtml(array $section): string
+    {
+        $bgType = $section['background_type'] ?? '';
+        $hasOverlay = $section['background_overlay'] ?? false;
+
+        if (!$hasOverlay || !in_array($bgType, ['image', 'video'])) {
+            return '';
+        }
+
+        return '<div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1;"></div>';
     }
 
     /**

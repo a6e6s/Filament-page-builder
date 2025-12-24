@@ -1,6 +1,7 @@
 <x-dynamic-component :component="$getFieldWrapperView()" :field="$field">
     <div x-data="pageBuilder({
             state: $wire.$entangle('{{ $getStatePath() }}').live,
+            statePath: '{{ $getStatePath() }}',
             templates: {{ Js::from($getTemplates()) }},
             groupLabels: {{ Js::from($getGroupLabels()) }},
             allowCustomSections: {{ Js::from($getAllowCustomSections()) }},
@@ -421,12 +422,207 @@
                                     </template>
                                 </div>
 
+                                {{-- Background Settings --}}
+                                <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #374151;">
+                                    <h4
+                                        style="font-size: 0.875rem; font-weight: 600; color: white; margin-bottom: 1rem;">
+                                        Background</h4>
+
+                                    {{-- Background Type Selector --}}
+                                    <div style="margin-bottom: 1rem;">
+                                        <label
+                                            style="display: block; font-size: 0.75rem; color: #9ca3af; margin-bottom: 0.5rem;">
+                                            Background Type
+                                        </label>
+                                        <select x-model="editingSection.background_type"
+                                            style="width: 100%; padding: 0.625rem; font-size: 0.875rem; background: #374151; color: white; border: 1px solid #4b5563; border-radius: 0.375rem;">
+                                            <option value="">None (Use Template Default)</option>
+                                            <option value="color">Solid Color</option>
+                                            <option value="gradient">Gradient</option>
+                                            <option value="image">Image</option>
+                                            <option value="video">Video</option>
+                                        </select>
+                                    </div>
+
+                                    {{-- Color Picker (shown when type is color) --}}
+                                    <template x-if="editingSection.background_type === 'color'">
+                                        <div style="margin-bottom: 1rem;">
+                                            <label
+                                                style="display: block; font-size: 0.75rem; color: #9ca3af; margin-bottom: 0.5rem;">
+                                                Background Color
+                                            </label>
+                                            <div style="display: flex; gap: 0.5rem; align-items: center;">
+                                                <input type="color" x-model="editingSection.background_color"
+                                                    style="width: 3rem; height: 2.5rem; padding: 0; border: 1px solid #4b5563; border-radius: 0.375rem; cursor: pointer;" />
+                                                <input type="text" x-model="editingSection.background_color"
+                                                    placeholder="#ffffff"
+                                                    style="flex: 1; padding: 0.625rem; font-size: 0.875rem; background: #374151; color: white; border: 1px solid #4b5563; border-radius: 0.375rem;" />
+                                            </div>
+                                            {{-- Quick color presets --}}
+                                            <div
+                                                style="display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.5rem;">
+                                                <button type="button"
+                                                    x-on:click="editingSection.background_color = '#ffffff'"
+                                                    style="width: 1.5rem; height: 1.5rem; background: #ffffff; border: 1px solid #4b5563; border-radius: 0.25rem; cursor: pointer;"></button>
+                                                <button type="button"
+                                                    x-on:click="editingSection.background_color = '#f3f4f6'"
+                                                    style="width: 1.5rem; height: 1.5rem; background: #f3f4f6; border: 1px solid #4b5563; border-radius: 0.25rem; cursor: pointer;"></button>
+                                                <button type="button"
+                                                    x-on:click="editingSection.background_color = '#1f2937'"
+                                                    style="width: 1.5rem; height: 1.5rem; background: #1f2937; border: 1px solid #4b5563; border-radius: 0.25rem; cursor: pointer;"></button>
+                                                <button type="button"
+                                                    x-on:click="editingSection.background_color = '#111827'"
+                                                    style="width: 1.5rem; height: 1.5rem; background: #111827; border: 1px solid #4b5563; border-radius: 0.25rem; cursor: pointer;"></button>
+                                                <button type="button"
+                                                    x-on:click="editingSection.background_color = '#3b82f6'"
+                                                    style="width: 1.5rem; height: 1.5rem; background: #3b82f6; border: 1px solid #4b5563; border-radius: 0.25rem; cursor: pointer;"></button>
+                                                <button type="button"
+                                                    x-on:click="editingSection.background_color = '#10b981'"
+                                                    style="width: 1.5rem; height: 1.5rem; background: #10b981; border: 1px solid #4b5563; border-radius: 0.25rem; cursor: pointer;"></button>
+                                                <button type="button"
+                                                    x-on:click="editingSection.background_color = '#f59e0b'"
+                                                    style="width: 1.5rem; height: 1.5rem; background: #f59e0b; border: 1px solid #4b5563; border-radius: 0.25rem; cursor: pointer;"></button>
+                                                <button type="button"
+                                                    x-on:click="editingSection.background_color = '#ef4444'"
+                                                    style="width: 1.5rem; height: 1.5rem; background: #ef4444; border: 1px solid #4b5563; border-radius: 0.25rem; cursor: pointer;"></button>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    {{-- Gradient Options (shown when type is gradient) --}}
+                                    <template x-if="editingSection.background_type === 'gradient'">
+                                        <div style="margin-bottom: 1rem;">
+                                            <label
+                                                style="display: block; font-size: 0.75rem; color: #9ca3af; margin-bottom: 0.5rem;">
+                                                Gradient
+                                            </label>
+                                            <input type="text" x-model="editingSection.background_gradient"
+                                                placeholder="e.g., linear-gradient(to right, #3b82f6, #8b5cf6)"
+                                                style="width: 100%; padding: 0.625rem; font-size: 0.875rem; background: #374151; color: white; border: 1px solid #4b5563; border-radius: 0.375rem;" />
+                                            {{-- Gradient presets --}}
+                                            <p
+                                                style="font-size: 0.6875rem; color: #6b7280; margin-top: 0.5rem; margin-bottom: 0.375rem;">
+                                                Presets:</p>
+                                            <div style="display: flex; flex-wrap: wrap; gap: 0.375rem;">
+                                                <button type="button"
+                                                    x-on:click="editingSection.background_gradient = 'linear-gradient(to right, #3b82f6, #8b5cf6)'"
+                                                    style="width: 2.5rem; height: 1.5rem; background: linear-gradient(to right, #3b82f6, #8b5cf6); border: 1px solid #4b5563; border-radius: 0.25rem; cursor: pointer;"></button>
+                                                <button type="button"
+                                                    x-on:click="editingSection.background_gradient = 'linear-gradient(to right, #10b981, #3b82f6)'"
+                                                    style="width: 2.5rem; height: 1.5rem; background: linear-gradient(to right, #10b981, #3b82f6); border: 1px solid #4b5563; border-radius: 0.25rem; cursor: pointer;"></button>
+                                                <button type="button"
+                                                    x-on:click="editingSection.background_gradient = 'linear-gradient(to right, #f59e0b, #ef4444)'"
+                                                    style="width: 2.5rem; height: 1.5rem; background: linear-gradient(to right, #f59e0b, #ef4444); border: 1px solid #4b5563; border-radius: 0.25rem; cursor: pointer;"></button>
+                                                <button type="button"
+                                                    x-on:click="editingSection.background_gradient = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'"
+                                                    style="width: 2.5rem; height: 1.5rem; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: 1px solid #4b5563; border-radius: 0.25rem; cursor: pointer;"></button>
+                                                <button type="button"
+                                                    x-on:click="editingSection.background_gradient = 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)'"
+                                                    style="width: 2.5rem; height: 1.5rem; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); border: 1px solid #4b5563; border-radius: 0.25rem; cursor: pointer;"></button>
+                                                <button type="button"
+                                                    x-on:click="editingSection.background_gradient = 'linear-gradient(to bottom, #0f172a, #1e293b)'"
+                                                    style="width: 2.5rem; height: 1.5rem; background: linear-gradient(to bottom, #0f172a, #1e293b); border: 1px solid #4b5563; border-radius: 0.25rem; cursor: pointer;"></button>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    {{-- Image URL (shown when type is image) --}}
+                                    <template x-if="editingSection.background_type === 'image'">
+                                        <div style="margin-bottom: 1rem;">
+                                            <label
+                                                style="display: block; font-size: 0.75rem; color: #9ca3af; margin-bottom: 0.5rem;">
+                                                Background Image URL
+                                            </label>
+                                            <input type="text" x-model="editingSection.background_image"
+                                                placeholder="https://example.com/image.jpg"
+                                                style="width: 100%; padding: 0.625rem; font-size: 0.875rem; background: #374151; color: white; border: 1px solid #4b5563; border-radius: 0.375rem;" />
+
+                                            {{-- Image options --}}
+                                            <div style="margin-top: 0.75rem;">
+                                                <label
+                                                    style="display: block; font-size: 0.75rem; color: #9ca3af; margin-bottom: 0.5rem;">
+                                                    Image Size
+                                                </label>
+                                                <select x-model="editingSection.background_size"
+                                                    style="width: 100%; padding: 0.5rem; font-size: 0.8125rem; background: #374151; color: white; border: 1px solid #4b5563; border-radius: 0.375rem;">
+                                                    <option value="cover">Cover (fill area)</option>
+                                                    <option value="contain">Contain (show full image)</option>
+                                                    <option value="auto">Auto</option>
+                                                </select>
+                                            </div>
+
+                                            <div style="margin-top: 0.75rem;">
+                                                <label
+                                                    style="display: block; font-size: 0.75rem; color: #9ca3af; margin-bottom: 0.5rem;">
+                                                    Image Position
+                                                </label>
+                                                <select x-model="editingSection.background_position"
+                                                    style="width: 100%; padding: 0.5rem; font-size: 0.8125rem; background: #374151; color: white; border: 1px solid #4b5563; border-radius: 0.375rem;">
+                                                    <option value="center">Center</option>
+                                                    <option value="top">Top</option>
+                                                    <option value="bottom">Bottom</option>
+                                                    <option value="left">Left</option>
+                                                    <option value="right">Right</option>
+                                                </select>
+                                            </div>
+
+                                            {{-- Overlay --}}
+                                            <div style="margin-top: 0.75rem;">
+                                                <label
+                                                    style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: #9ca3af; cursor: pointer;">
+                                                    <input type="checkbox" x-model="editingSection.background_overlay"
+                                                        style="accent-color: #3b82f6;" />
+                                                    Add dark overlay
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    {{-- Video URL (shown when type is video) --}}
+                                    <template x-if="editingSection.background_type === 'video'">
+                                        <div style="margin-bottom: 1rem;">
+                                            <label
+                                                style="display: block; font-size: 0.75rem; color: #9ca3af; margin-bottom: 0.5rem;">
+                                                Background Video URL
+                                            </label>
+                                            <input type="text" x-model="editingSection.background_video"
+                                                placeholder="https://example.com/video.mp4"
+                                                style="width: 100%; padding: 0.625rem; font-size: 0.875rem; background: #374151; color: white; border: 1px solid #4b5563; border-radius: 0.375rem;" />
+                                            <p style="font-size: 0.6875rem; color: #6b7280; margin-top: 0.375rem;">
+                                                Use a direct video URL (MP4, WebM). Video will autoplay, loop, and be
+                                                muted.
+                                            </p>
+
+                                            {{-- Fallback Image --}}
+                                            <div style="margin-top: 0.75rem;">
+                                                <label
+                                                    style="display: block; font-size: 0.75rem; color: #9ca3af; margin-bottom: 0.5rem;">
+                                                    Fallback Image (for mobile/slow connections)
+                                                </label>
+                                                <input type="text" x-model="editingSection.background_video_fallback"
+                                                    placeholder="https://example.com/fallback.jpg"
+                                                    style="width: 100%; padding: 0.5rem; font-size: 0.8125rem; background: #374151; color: white; border: 1px solid #4b5563; border-radius: 0.375rem;" />
+                                            </div>
+
+                                            {{-- Overlay --}}
+                                            <div style="margin-top: 0.75rem;">
+                                                <label
+                                                    style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: #9ca3af; cursor: pointer;">
+                                                    <input type="checkbox" x-model="editingSection.background_overlay"
+                                                        style="accent-color: #3b82f6;" />
+                                                    Add dark overlay
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+
                                 {{-- Visibility Settings --}}
                                 <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #374151;">
                                     <h4
                                         style="font-size: 0.875rem; font-weight: 600; color: white; margin-bottom: 1rem;">
                                         Visibility</h4>
-                                    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                                    <div style="display: flex; gap: 0.75rem;">
                                         <label
                                             style="display: flex; align-items: center; gap: 0.75rem; color: #d1d5db; font-size: 0.875rem; cursor: pointer;">
                                             <input type="checkbox" x-model="editingSection.visibility.desktop"
@@ -447,26 +643,75 @@
                                         </label>
                                     </div>
                                 </div>
+
+                                {{-- Custom Tailwind Classes --}}
+                                <div style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #374151;">
+                                    <h4
+                                        style="font-size: 0.875rem; font-weight: 600; color: white; margin-bottom: 0.5rem;">
+                                        Custom Tailwind Classes</h4>
+                                    <p style="font-size: 0.75rem; color: #9ca3af; margin-bottom: 0.75rem;">
+                                        Add custom Tailwind CSS classes to this section
+                                    </p>
+                                    <input type="text" x-model="editingSection.custom_classes"
+                                        placeholder="e.g., py-12 bg-gray-100 dark:bg-gray-900"
+                                        style="width: 100%; padding: 0.625rem; font-size: 0.875rem; background: #374151; color: white; border: 1px solid #4b5563; border-radius: 0.375rem;" />
+                                    <div style="margin-top: 0.75rem;">
+                                        <p style="font-size: 0.6875rem; color: #6b7280; margin-bottom: 0.5rem;">Common
+                                            classes:</p>
+                                        <div style="display: flex; flex-wrap: wrap; gap: 0.375rem;">
+                                            <button type="button"
+                                                x-on:click="editingSection.custom_classes = (editingSection.custom_classes || '') + ' py-12'"
+                                                style="padding: 0.25rem 0.5rem; font-size: 0.6875rem; background: #1f2937; color: #9ca3af; border: 1px solid #374151; border-radius: 0.25rem; cursor: pointer;">
+                                                py-12
+                                            </button>
+                                            <button type="button"
+                                                x-on:click="editingSection.custom_classes = (editingSection.custom_classes || '') + ' px-4'"
+                                                style="padding: 0.25rem 0.5rem; font-size: 0.6875rem; background: #1f2937; color: #9ca3af; border: 1px solid #374151; border-radius: 0.25rem; cursor: pointer;">
+                                                px-4
+                                            </button>
+                                            <button type="button"
+                                                x-on:click="editingSection.custom_classes = (editingSection.custom_classes || '') + ' bg-gray-100'"
+                                                style="padding: 0.25rem 0.5rem; font-size: 0.6875rem; background: #1f2937; color: #9ca3af; border: 1px solid #374151; border-radius: 0.25rem; cursor: pointer;">
+                                                bg-gray-100
+                                            </button>
+                                            <button type="button"
+                                                x-on:click="editingSection.custom_classes = (editingSection.custom_classes || '') + ' dark:bg-gray-900'"
+                                                style="padding: 0.25rem 0.5rem; font-size: 0.6875rem; background: #1f2937; color: #9ca3af; border: 1px solid #374151; border-radius: 0.25rem; cursor: pointer;">
+                                                dark:bg-gray-900
+                                            </button>
+                                            <button type="button"
+                                                x-on:click="editingSection.custom_classes = (editingSection.custom_classes || '') + ' rounded-lg'"
+                                                style="padding: 0.25rem 0.5rem; font-size: 0.6875rem; background: #1f2937; color: #9ca3af; border: 1px solid #374151; border-radius: 0.25rem; cursor: pointer;">
+                                                rounded-lg
+                                            </button>
+                                            <button type="button"
+                                                x-on:click="editingSection.custom_classes = (editingSection.custom_classes || '') + ' shadow-lg'"
+                                                style="padding: 0.25rem 0.5rem; font-size: 0.6875rem; background: #1f2937; color: #9ca3af; border: 1px solid #374151; border-radius: 0.25rem; cursor: pointer;">
+                                                shadow-lg
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
                         {{-- Preview Area --}}
-                        <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0;"
-                            :style="showCode ? 'flex: 1;' : 'flex: 1;'">
+                        <div
+                            :style="'flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0;' + showCode ? 'flex: 1;' : 'flex: 1;'">
 
                             {{-- Preview Container with Device Frame --}}
                             <div
-                                style="flex: 1; display: flex; justify-content: flex-start; align-items: flex-start; overflow: auto;background: #f3f4f6;">
+                                style="flex: 1; display: flex; justify-content: center; align-items: center; overflow: auto;background: #9b9b9b;">
 
                                 {{-- Device Frame - Allow horizontal scroll for full preview --}}
-                                <div style="transition: all 0.3s ease; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); border-radius: 0.5rem; overflow: hidden; flex-shrink: 0;"
-                                    :style="(darkMode ? 'background: #111827;' : 'background: white;') + (previewDevice === 'desktop' ? ' width: 100%;' : (previewDevice === 'tablet' ? ' width: 768px;' : ' width: 375px;'))">
-                                    <iframe width="100%" x-ref="previewFrame" x-init="$watch('darkMode', () => $refs.previewFrame.srcdoc = getPreviewHtml());
-                                                $watch('selectedFont', () => $refs.previewFrame.srcdoc = getPreviewHtml());
-                                                $watch('editingSection.data', () => $refs.previewFrame.srcdoc = getPreviewHtml(), { deep: true });
-                                                $nextTick(() => $refs.previewFrame.srcdoc = getPreviewHtml())"
-                                        style="width: 100%; border: none; min-height: 500px;"
-                                        :style="previewDevice === 'mobile' ? 'height: 667px;' : (previewDevice === 'tablet' ? 'height: 600px;' : 'height: calc(90vh - 140px);')"
+                                <div
+                                    :style="'transition: all 0.3s ease; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); border-radius: 0.5rem; overflow: hidden; flex-shrink: 0;' + (darkMode ? 'background: #111827;' : 'background: white;') + (previewDevice === 'desktop' ? ' width: 100%;' : (previewDevice === 'tablet' ? ' width: 768px;' : ' width: 375px;'))">
+                                    <iframe width="100%" x-ref="previewFrame"
+                                        x-init="$watch('darkMode', () => { if ($refs.previewFrame) $refs.previewFrame.srcdoc = getPreviewHtml(); });
+                                                $watch('selectedFont', () => { if ($refs.previewFrame) $refs.previewFrame.srcdoc = getPreviewHtml(); });
+                                                $watch('editingSection', () => { if ($refs.previewFrame && editingSection) $refs.previewFrame.srcdoc = getPreviewHtml(); }, { deep: true });
+                                                $nextTick(() => { if ($refs.previewFrame) $refs.previewFrame.srcdoc = getPreviewHtml(); })"
+                                        :style="'width: 100%; border: none; min-height: 500px;' + (previewDevice === 'mobile' ? 'height: 667px;' : (previewDevice === 'tablet' ? 'height: 600px;' : 'height: calc(90vh - 140px);'))"
                                         sandbox="allow-scripts"></iframe>
                                 </div>
                             </div>

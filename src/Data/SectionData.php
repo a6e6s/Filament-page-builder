@@ -22,6 +22,16 @@ class SectionData implements Arrayable, JsonSerializable
         public ?string $htmlOverride = null,
         public ?VisibilityData $visibility = null,
         public string $customClasses = '',
+        // Background properties
+        public string $backgroundType = '',
+        public string $backgroundColor = '#ffffff',
+        public string $backgroundGradient = '',
+        public string $backgroundImage = '',
+        public string $backgroundSize = 'cover',
+        public string $backgroundPosition = 'center',
+        public bool $backgroundOverlay = false,
+        public string $backgroundVideo = '',
+        public string $backgroundVideoFallback = '',
         public ?string $createdAt = null,
         public ?string $updatedAt = null,
     ) {
@@ -60,10 +70,20 @@ class SectionData implements Arrayable, JsonSerializable
             order: (int) ($array['order'] ?? 0),
             data: $array['data'] ?? [],
             htmlOverride: $array['html_override'] ?? null,
-            visibility: isset($array['visibility']) 
-                ? VisibilityData::fromArray($array['visibility']) 
-                : null,
+            visibility: isset($array['visibility'])
+            ? VisibilityData::fromArray($array['visibility'])
+            : null,
             customClasses: $array['custom_classes'] ?? '',
+            // Background properties
+            backgroundType: $array['background_type'] ?? '',
+            backgroundColor: $array['background_color'] ?? '#ffffff',
+            backgroundGradient: $array['background_gradient'] ?? '',
+            backgroundImage: $array['background_image'] ?? '',
+            backgroundSize: $array['background_size'] ?? 'cover',
+            backgroundPosition: $array['background_position'] ?? 'center',
+            backgroundOverlay: (bool) ($array['background_overlay'] ?? false),
+            backgroundVideo: $array['background_video'] ?? '',
+            backgroundVideoFallback: $array['background_video_fallback'] ?? '',
             createdAt: $array['created_at'] ?? null,
             updatedAt: $array['updated_at'] ?? null,
         );
@@ -113,6 +133,16 @@ class SectionData implements Arrayable, JsonSerializable
             'html_override' => $this->htmlOverride,
             'visibility' => $this->visibility->toArray(),
             'custom_classes' => $this->customClasses,
+            // Background properties
+            'background_type' => $this->backgroundType,
+            'background_color' => $this->backgroundColor,
+            'background_gradient' => $this->backgroundGradient,
+            'background_image' => $this->backgroundImage,
+            'background_size' => $this->backgroundSize,
+            'background_position' => $this->backgroundPosition,
+            'background_overlay' => $this->backgroundOverlay,
+            'background_video' => $this->backgroundVideo,
+            'background_video_fallback' => $this->backgroundVideoFallback,
             'created_at' => $this->createdAt,
             'updated_at' => $this->updatedAt,
         ];

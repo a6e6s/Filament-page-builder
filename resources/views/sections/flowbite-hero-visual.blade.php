@@ -6,9 +6,28 @@
     $ctaText = $data['cta_text'] ?? 'Get started';
     $ctaUrl = $data['cta_url'] ?? '#';
     $features = $data['features'] ?? [];
+
+    // Build background styles from section data
+    $bgType = $section['background_type'] ?? '';
+    $bgStyles = '';
+    $bgClasses = 'bg-white dark:bg-gray-900'; // default classes
+
+    if ($bgType === 'color') {
+        $bgStyles = 'background-color: ' . ($section['background_color'] ?? '#ffffff') . ';';
+        $bgClasses = ''; // remove default bg classes
+    } elseif ($bgType === 'gradient') {
+        $bgStyles = 'background: ' . ($section['background_gradient'] ?? 'linear-gradient(to right, #3b82f6, #8b5cf6)') . ';';
+        $bgClasses = ''; // remove default bg classes
+    } elseif ($bgType === 'image') {
+        $bgImage = $section['background_image'] ?? '';
+        $size = $section['background_size'] ?? 'cover';
+        $position = $section['background_position'] ?? 'center';
+        $bgStyles = $bgImage ? "background-image: url('{$bgImage}'); background-size: {$size}; background-position: {$position}; background-repeat: no-repeat;" : '';
+        $bgClasses = $bgImage ? '' : $bgClasses;
+    }
 @endphp
 
-<section class="page-builder-section bg-white dark:bg-gray-900">
+<section class="page-builder-section {{ $bgClasses }}" @if($bgStyles) style="{{ $bgStyles }}" @endif>
     <div class="grid max-w-screen-xl px-4 py-8 mx-auto lg:gap-8 xl:gap-0 lg:py-16 lg:grid-cols-12">
         <div class="mr-auto place-self-center lg:col-span-7">
             <h1

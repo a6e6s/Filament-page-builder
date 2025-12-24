@@ -101,6 +101,34 @@ class AsPageBuilderData implements CastsAttributes
             if (!isset($section['order'])) {
                 $section['order'] = $index;
             }
+            // Ensure background properties exist (for backward compatibility)
+            if (!isset($section['background_type'])) {
+                $section['background_type'] = '';
+            }
+            if (!isset($section['background_color'])) {
+                $section['background_color'] = '#ffffff';
+            }
+            if (!isset($section['background_gradient'])) {
+                $section['background_gradient'] = '';
+            }
+            if (!isset($section['background_image'])) {
+                $section['background_image'] = '';
+            }
+            if (!isset($section['background_size'])) {
+                $section['background_size'] = 'cover';
+            }
+            if (!isset($section['background_position'])) {
+                $section['background_position'] = 'center';
+            }
+            if (!isset($section['background_overlay'])) {
+                $section['background_overlay'] = false;
+            }
+            if (!isset($section['background_video'])) {
+                $section['background_video'] = '';
+            }
+            if (!isset($section['background_video_fallback'])) {
+                $section['background_video_fallback'] = '';
+            }
             return $section;
         }, $data['sections'] ?? [], array_keys($data['sections'] ?? []));
 
@@ -130,6 +158,12 @@ class AsPageBuilderData implements CastsAttributes
         }
 
         if (is_array($value)) {
+            // DEBUG: Log what we're receiving
+            \Log::debug('AsPageBuilderData::set() - Received value:', [
+                'sections_count' => count($value['sections'] ?? []),
+                'first_section' => $value['sections'][0] ?? null,
+            ]);
+
             // Clean up and normalize sections before saving
             if (isset($value['sections']) && is_array($value['sections'])) {
                 // Sort sections by order first
@@ -149,16 +183,34 @@ class AsPageBuilderData implements CastsAttributes
                 }, $value['sections'], array_keys($value['sections']));
             }
 
-            return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $jsonResult = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+            // DEBUG: Log what we're saving
+            \Log::debug('AsPageBuilderData::set() - Saving JSON:', [
+                'json_length' => strlen($jsonResult),
+                'has_background_type' => str_contains($jsonResult, 'background_type'),
+            ]);
+
+            return $jsonResult;
         }
 
         if (is_string($value)) {
+            \Log::debug('AsPageBuilderData::set() - Received STRING value:', [
+                'length' => strlen($value),
+                'has_background_type' => str_contains($value, 'background_type'),
+                'preview' => substr($value, 0, 500),
+            ]);
+
             // Validate it's valid JSON
             json_decode($value);
             if (json_last_error() === JSON_ERROR_NONE) {
                 return $value;
             }
         }
+
+        \Log::debug('AsPageBuilderData::set() - Unknown value type:', [
+            'type' => gettype($value),
+        ]);
 
         return null;
     }

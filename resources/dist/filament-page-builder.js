@@ -2,6 +2,7 @@
 document.addEventListener('alpine:init', () => {
     Alpine.data('pageBuilder', (config) => ({
         state: config.state,
+        statePath: config.statePath || '',
         templates: config.templates,
         groupLabels: config.groupLabels,
         allowCustomSections: config.allowCustomSections,
@@ -178,6 +179,16 @@ document.addEventListener('alpine:init', () => {
                 html_override: null,
                 visibility: { desktop: true, tablet: true, mobile: true },
                 custom_classes: '',
+                // Background properties
+                background_type: '',
+                background_color: '#ffffff',
+                background_gradient: '',
+                background_image: '',
+                background_size: 'cover',
+                background_position: 'center',
+                background_overlay: false,
+                background_video: '',
+                background_video_fallback: '',
                 created_at: new Date().toISOString(),
                 updated_at: new Date().toISOString(),
             };
@@ -295,6 +306,10 @@ document.addEventListener('alpine:init', () => {
         },
 
         openEditor(section) {
+            console.log('openEditor - Section received:', section);
+            console.log('openEditor - background_type:', section.background_type);
+            console.log('openEditor - background_gradient:', section.background_gradient);
+
             this.editingSection = JSON.parse(JSON.stringify(section));
             this.editorTemplate = this.getTemplateById(section.template_id);
             this.editorTab = 'content';
@@ -308,6 +323,34 @@ document.addEventListener('alpine:init', () => {
             }
             if (!this.editingSection.visibility) {
                 this.editingSection.visibility = { desktop: true, tablet: true, mobile: true };
+            }
+            // Initialize background properties if not set
+            if (this.editingSection.background_type === undefined) {
+                this.editingSection.background_type = '';
+            }
+            if (this.editingSection.background_color === undefined) {
+                this.editingSection.background_color = '#ffffff';
+            }
+            if (this.editingSection.background_gradient === undefined) {
+                this.editingSection.background_gradient = '';
+            }
+            if (this.editingSection.background_image === undefined) {
+                this.editingSection.background_image = '';
+            }
+            if (this.editingSection.background_size === undefined) {
+                this.editingSection.background_size = 'cover';
+            }
+            if (this.editingSection.background_position === undefined) {
+                this.editingSection.background_position = 'center';
+            }
+            if (this.editingSection.background_overlay === undefined) {
+                this.editingSection.background_overlay = false;
+            }
+            if (this.editingSection.background_video === undefined) {
+                this.editingSection.background_video = '';
+            }
+            if (this.editingSection.background_video_fallback === undefined) {
+                this.editingSection.background_video_fallback = '';
             }
         },
 
@@ -324,6 +367,11 @@ document.addEventListener('alpine:init', () => {
 
         saveSection() {
             if (!this.editingSection) return;
+
+            // Debug logging
+            console.log('Saving section with background_type:', this.editingSection.background_type);
+            console.log('Full editingSection:', JSON.stringify(this.editingSection, null, 2));
+
             const idx = this.state.sections.findIndex(s => s.id === this.editingSection.id);
             if (idx > -1) {
                 this.editingSection.updated_at = new Date().toISOString();
@@ -331,6 +379,9 @@ document.addEventListener('alpine:init', () => {
                 const updatedSections = [...this.state.sections];
                 updatedSections[idx] = JSON.parse(JSON.stringify(this.editingSection));
                 this.state.sections = updatedSections;
+
+                console.log('Updated state.sections:', JSON.stringify(this.state.sections, null, 2));
+
                 this.touch();
             }
             this.closeEditor();
@@ -352,15 +403,107 @@ document.addEventListener('alpine:init', () => {
         touch() {
             // Force a complete state reassignment to trigger $entangle sync with Livewire
             // This is necessary because $entangle doesn't detect nested property changes
-            this.state = {
-                ...this.state,
-                sections: [...this.state.sections],
+            const newState = {
+                sections: JSON.parse(JSON.stringify(this.state.sections)),
                 meta: {
                     ...(this.state.meta || {}),
                     version: '1.0',
                     updated_at: new Date().toISOString()
                 }
             };
+
+            console.log('touch() called');
+            console.log('statePath:', this.statePath);
+            console.log('$wire available:', !!this.$wire);
+
+            // Update local state
+            this.state = newState;
+
+            // Explicitly sync with Livewire using $wire.set()
+            // This ensures the server-side state is updated even if $entangle doesn't detect the change
+            if (this.$wire && this.statePath) {
+                try {
+                    this.$wire.set(this.statePath, newState);
+                    console.log('Successfully called $wire.set()');
+                } catch (e) {
+                    console.error('Error calling $wire.set():', e);
+                }
+            } else {
+                console.warn('Cannot sync: $wire=' + !!this.$wire + ', statePath=' + this.statePath);
+            }
+        },
+
+        // Generate background CSS styles based on section settings
+        getBackgroundStyles() {
+            if (!this.editingSection) return '';
+
+            const bgType = this.editingSection.background_type;
+            if (!bgType) return ''; // Use template default
+
+            let styles = '';
+            let wrapperStyles = 'position: relative;';
+
+            switch (bgType) {
+                case 'color':
+                    const color = this.editingSection.background_color || '#ffffff';
+                    styles = `background-color: ${color};`;
+                    break;
+
+                case 'gradient':
+                    const gradient = this.editingSection.background_gradient || 'linear-gradient(to right, #3b82f6, #8b5cf6)';
+                    styles = `background: ${gradient};`;
+                    break;
+
+                case 'image':
+                    const image = this.editingSection.background_image;
+                    if (image) {
+                        const size = this.editingSection.background_size || 'cover';
+                        const position = this.editingSection.background_position || 'center';
+                        styles = `background-image: url('${image}'); background-size: ${size}; background-position: ${position}; background-repeat: no-repeat;`;
+                    }
+                    break;
+
+                case 'video':
+                    // Video backgrounds are handled separately with a wrapper element
+                    wrapperStyles += ' overflow: hidden;';
+                    break;
+            }
+
+            return { styles, wrapperStyles, bgType };
+        },
+
+        // Generate video background HTML
+        getVideoBackgroundHtml() {
+            if (!this.editingSection || this.editingSection.background_type !== 'video') return '';
+
+            const video = this.editingSection.background_video;
+            if (!video) return '';
+
+            const fallback = this.editingSection.background_video_fallback || '';
+            const overlay = this.editingSection.background_overlay;
+
+            let html = `
+                <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; z-index: 0;">
+                    <video autoplay muted loop playsinline style="min-width: 100%; min-height: 100%; width: auto; height: auto; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); object-fit: cover;"
+                        ${fallback ? `poster="${this.escapeHtml(fallback)}"` : ''}>
+                        <source src="${this.escapeHtml(video)}" type="video/mp4">
+                    </video>
+                </div>`;
+
+            if (overlay) {
+                html += `<div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1;"></div>`;
+            }
+
+            return html;
+        },
+
+        // Generate overlay HTML for image backgrounds
+        getOverlayHtml() {
+            if (!this.editingSection) return '';
+            if (this.editingSection.background_type === 'image' && this.editingSection.background_overlay) {
+                return `<div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1;"></div>`;
+            }
+            return '';
         },
 
         // Code Tab Methods
@@ -376,8 +519,32 @@ document.addEventListener('alpine:init', () => {
             const templateId = this.editingSection.template_id || this.editorTemplate.id;
             const customClasses = this.editingSection.custom_classes || '';
 
-            // Route to specific template renderer
-            return this.renderTemplate(templateId, data, customClasses);
+            // Get the base rendered template
+            let renderedHtml = this.renderTemplate(templateId, data, customClasses);
+
+            // Apply custom background if set
+            const bgSettings = this.getBackgroundStyles();
+            if (bgSettings && bgSettings.bgType) {
+                // Wrap the section content with background styles
+                const videoHtml = this.getVideoBackgroundHtml();
+                const overlayHtml = this.getOverlayHtml();
+
+                // Extract and modify the section element
+                if (bgSettings.styles || videoHtml) {
+                    // Add background styles to the section element
+                    renderedHtml = renderedHtml.replace(
+                        /(<section[^>]*)(style="[^"]*")?([^>]*>)/,
+                        (match, start, existingStyle, end) => {
+                            const newStyle = existingStyle
+                                ? existingStyle.replace('"', ` ${bgSettings.styles}; ${bgSettings.wrapperStyles}"`)
+                                : ` style="${bgSettings.styles} ${bgSettings.wrapperStyles}"`;
+                            return `${start}${newStyle}${end}${videoHtml}${overlayHtml}`;
+                        }
+                    );
+                }
+            }
+
+            return renderedHtml;
         },
 
         // Template-specific renderers for proper Flowbite HTML

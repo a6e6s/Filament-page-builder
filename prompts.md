@@ -108,5 +108,5 @@ issues:
 feacher 
 - when highlighting any html element in the priview tap i would like to add the option to add a custom its options
 - i would like to add for any image on the  section the option to upload an image to the storage and get the path of the image
-- i would like to add to the section settings the option to add a custom class to the section
+- ✅ i would like to add to the section settings the option to add a custom tailwind classes to the section
 - i would like to add to the section settings the option to add a background color or gradient or image or video
