@@ -61,6 +61,25 @@ php artisan db:seed --class="A6e6s\FilamentPageBuilder\Database\Seeders\DefaultT
 
 ## Usage
 
+### Model Setup
+
+Before using the PageBuilder component, configure your model with the appropriate cast:
+
+```php
+use A6e6s\FilamentPageBuilder\Casts\AsPageBuilderData;
+
+class Page extends Model
+{
+    protected $fillable = ['title', 'slug', 'content'];
+
+    protected $casts = [
+        'content' => AsPageBuilderData::class,
+    ];
+}
+```
+
+> **Note:** This cast returns an array for editing in Filament. For frontend rendering, see the [Frontend Rendering](#frontend-rendering) section.
+
 ### Basic Usage
 
 ```php
