@@ -1,0 +1,40 @@
+# IDE and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Dependencies
+/vendor/
+/node_modules/
+
+# Build artifacts
+/dist/
+
+# Environment and local config
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+
+# Cache
+.cache/
+.phpunit.cache/
+.php-cs-fixer.cache
+
+# Testing
+/coverage/
+.phpunit.result.cache
+
+# Documentation and notes (not for git)
+prompts.md
+
+# Composer
+composer.lock

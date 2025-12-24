@@ -306,10 +306,6 @@ document.addEventListener('alpine:init', () => {
         },
 
         openEditor(section) {
-            console.log('openEditor - Section received:', section);
-            console.log('openEditor - background_type:', section.background_type);
-            console.log('openEditor - background_gradient:', section.background_gradient);
-
             this.editingSection = JSON.parse(JSON.stringify(section));
             this.editorTemplate = this.getTemplateById(section.template_id);
             this.editorTab = 'content';
@@ -367,11 +363,6 @@ document.addEventListener('alpine:init', () => {
 
         saveSection() {
             if (!this.editingSection) return;
-
-            // Debug logging
-            console.log('Saving section with background_type:', this.editingSection.background_type);
-            console.log('Full editingSection:', JSON.stringify(this.editingSection, null, 2));
-
             const idx = this.state.sections.findIndex(s => s.id === this.editingSection.id);
             if (idx > -1) {
                 this.editingSection.updated_at = new Date().toISOString();
@@ -379,9 +370,6 @@ document.addEventListener('alpine:init', () => {
                 const updatedSections = [...this.state.sections];
                 updatedSections[idx] = JSON.parse(JSON.stringify(this.editingSection));
                 this.state.sections = updatedSections;
-
-                console.log('Updated state.sections:', JSON.stringify(this.state.sections, null, 2));
-
                 this.touch();
             }
             this.closeEditor();
@@ -412,24 +400,13 @@ document.addEventListener('alpine:init', () => {
                 }
             };
 
-            console.log('touch() called');
-            console.log('statePath:', this.statePath);
-            console.log('$wire available:', !!this.$wire);
-
             // Update local state
             this.state = newState;
 
             // Explicitly sync with Livewire using $wire.set()
             // This ensures the server-side state is updated even if $entangle doesn't detect the change
             if (this.$wire && this.statePath) {
-                try {
-                    this.$wire.set(this.statePath, newState);
-                    console.log('Successfully called $wire.set()');
-                } catch (e) {
-                    console.error('Error calling $wire.set():', e);
-                }
-            } else {
-                console.warn('Cannot sync: $wire=' + !!this.$wire + ', statePath=' + this.statePath);
+                this.$wire.set(this.statePath, newState);
             }
         },
 
